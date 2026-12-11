@@ -714,7 +714,10 @@ class CBERS2STACStack(Stack):
                 )
             ],
             removal_policy=RemovalPolicy.DESTROY,
-            enable_version_upgrade=False,
+            # Upgrade the engine in place when ``version`` changes. Without
+            # this, CloudFormation replaces the domain and, with
+            # RemovalPolicy.DESTROY, deletes the old one and its indices.
+            enable_version_upgrade=True,
         )
 
         # Add environment for lambdas
