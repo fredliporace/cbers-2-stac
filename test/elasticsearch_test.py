@@ -8,9 +8,11 @@ import time
 from test.conftest import ENDPOINT_URL
 
 import boto3
-import pytest
-
 import opensearchpy
+import pytest
+from opensearchpy import OpenSearch
+from opensearchpy.helpers import BulkIndexError
+
 from cbers2stac.elasticsearch.es import (
     bulk_create_document_in_index,
     create_document_in_index,
@@ -26,8 +28,6 @@ from cbers2stac.elasticsearch.es import (
     stac_search,
     strip_stac_item,
 )
-from opensearchpy import OpenSearch
-from opensearchpy.helpers import BulkIndexError
 
 
 @pytest.fixture

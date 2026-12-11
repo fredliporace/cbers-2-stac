@@ -9,6 +9,13 @@ import traceback
 from typing import Any, Dict, List, Tuple, Union
 
 from aws_requests_auth.boto_utils import BotoAWSRequestsAuth  # type: ignore
+from opensearchpy import (  # type: ignore
+    OpenSearch,
+    Q,
+    RequestsHttpConnection,
+    Search,
+)
+from opensearchpy.helpers import bulk
 
 from cbers2stac.layers.common.utils import (
     STAC_API_VERSION,
@@ -20,13 +27,6 @@ from cbers2stac.layers.common.utils import (
     parse_api_gateway_event,
     static_to_api_collection,
 )
-from opensearchpy import (  # type: ignore #pylint: disable=wrong-import-order
-    OpenSearch,
-    Q,
-    RequestsHttpConnection,
-    Search,
-)
-from opensearchpy.helpers import bulk  # isort: skip
 
 # Get rid of "Found credentials in environment variables" messages
 logging.getLogger("botocore.credentials").disabled = True
