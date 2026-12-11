@@ -18,6 +18,10 @@ import pytest
 import requests
 
 
+# Path-style endpoint for the test domain (OPENSEARCH_ENDPOINT_STRATEGY=path)
+TEST_OS_ENDPOINT = "http://localhost.localstack.cloud:4566/opensearch/us-east-1/my-domain"
+
+
 def to_localstack_url(api_id: str, url: str):
     """
     Converts a API GW url to localstack
@@ -182,7 +186,7 @@ def test_item_search_get(
         FunctionName=lambda_func["FunctionName"],
         Environment={
             "Variables": {
-                "ES_ENDPOINT": "http://localhost.localstack.cloud:4566/opensearch/us-east-1/my-domain",
+                "ES_ENDPOINT": TEST_OS_ENDPOINT,
                 # ES_PORT not required if we are using complete URL as ES_ENDPOINT
                 # "ES_PORT": "4566",
                 "ES_SSL": "NO",
@@ -294,7 +298,7 @@ def test_item_search_post(
         FunctionName=lambda_func["FunctionName"],
         Environment={
             "Variables": {
-                "ES_ENDPOINT": "http://localhost.localstack.cloud:4566/opensearch/us-east-1/my-domain",
+                "ES_ENDPOINT": TEST_OS_ENDPOINT,
                 "ES_SSL": "NO",
             }
         },
