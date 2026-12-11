@@ -196,6 +196,8 @@ def test_item_search_get(
     )
 
     populate_es_test_case_1(es_client)
+    # Make the new documents searchable before the lambda queries them
+    es_client.indices.refresh(index="stac")
 
     # Empty GET, return all 2 items
     original_url = api_gw_lambda_integrate_deploy(
@@ -306,6 +308,8 @@ def test_item_search_post(
     )
 
     populate_es_test_case_1(es_client)
+    # Make the new documents searchable before the lambda queries them
+    es_client.indices.refresh(index="stac")
 
     url = api_gw_lambda_integrate_deploy(
         api_client, api, api_resource, lambda_func, http_method="POST"
