@@ -697,8 +697,9 @@ class CBERS2STACStack(Stack):
         esd = elasticsearch.Domain(
             self,
             id="cbers2stac",
-            # Elasticsearch 7.7 -> OpenSearch 1.3 is a valid in-place hop.
-            version=elasticsearch.EngineVersion.OPENSEARCH_1_3,
+            # In-place hops: Elasticsearch 7.7 -> OpenSearch 1.3 -> 2.19.
+            # 2.19 is also the required step before any OpenSearch 3.x upgrade.
+            version=elasticsearch.EngineVersion.open_search("2.19"),
             ebs=elasticsearch.EbsOptions(
                 enabled=True, volume_size=settings.es_volume_size
             ),
