@@ -697,8 +697,8 @@ class CBERS2STACStack(Stack):
         esd = elasticsearch.Domain(
             self,
             id="cbers2stac",
-            # This is the version currently used by localstack
-            version=elasticsearch.EngineVersion.ELASTICSEARCH_7_7,
+            # Elasticsearch 7.7 -> OpenSearch 1.3 is a valid in-place hop.
+            version=elasticsearch.EngineVersion.OPENSEARCH_1_3,
             ebs=elasticsearch.EbsOptions(
                 enabled=True, volume_size=settings.es_volume_size
             ),
