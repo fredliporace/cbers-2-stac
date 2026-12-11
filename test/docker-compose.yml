@@ -12,7 +12,7 @@ services:
       # This is the edge port
       - "4566:4566"
     environment:
-      - SERVICES=sqs,s3,sns,lambda,cloudwatch,dynamodb,es,apigateway
+      - SERVICES=sqs,s3,sns,lambda,cloudwatch,dynamodb,es,opensearch,apigateway
       - DEBUG=0
       - DATA_DIR=${DATA_DIR- }
       - PORT_WEB_UI=${PORT_WEB_UI- }

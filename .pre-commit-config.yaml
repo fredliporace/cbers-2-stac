@@ -70,7 +70,6 @@ repos:
           - types-retry
           - types-requests
           - types-python-dateutil
-          - elasticsearch==7.13.4
-          - elasticsearch-dsl==7.4.1
+          - opensearch-py==2.8.0
         # args are defined in mypy.ini
         # args: [--config-file=mypy.ini]

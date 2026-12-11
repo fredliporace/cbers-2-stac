@@ -9,10 +9,6 @@ import traceback
 from typing import Any, Dict, List, Tuple, Union
 
 from aws_requests_auth.boto_utils import BotoAWSRequestsAuth  # type: ignore
-from elasticsearch_dsl import (  # type: ignore #pylint: disable=wrong-import-order
-    Q,
-    Search,
-)
 
 from cbers2stac.layers.common.utils import (
     STAC_API_VERSION,
@@ -24,9 +20,13 @@ from cbers2stac.layers.common.utils import (
     parse_api_gateway_event,
     static_to_api_collection,
 )
-from elasticsearch import Elasticsearch, RequestsHttpConnection
-
-from elasticsearch.helpers import bulk  # isort: skip
+from opensearchpy import (  # type: ignore #pylint: disable=wrong-import-order
+    OpenSearch,
+    Q,
+    RequestsHttpConnection,
+    Search,
+)
+from opensearchpy.helpers import bulk  # isort: skip
 
 # Get rid of "Found credentials in environment variables" messages
 logging.getLogger("botocore.credentials").disabled = True
@@ -264,7 +264,7 @@ def es_connect(  # pylint: disable=too-many-arguments, too-many-positional-argum
     verify_certs: bool = True,
     http_auth=None,
     timeout: int = 60,
-) -> Elasticsearch:
+) -> OpenSearch:
     """
     Connects to ES endpoint, returns Elasticsarch
     low level client.
@@ -277,7 +277,7 @@ def es_connect(  # pylint: disable=too-many-arguments, too-many-positional-argum
       timeout: timeout in seconds
 
     Returns:
-      class Elasticsearch
+      class OpenSearch
     """
 
     hosts: List[Union[str, Dict[str, Union[str, int]]]]
@@ -285,7 +285,7 @@ def es_connect(  # pylint: disable=too-many-arguments, too-many-positional-argum
         hosts = [{"host": endpoint, "port": port}]
     else:
         hosts = [endpoint]
-    es_client = Elasticsearch(
+    es_client = OpenSearch(
         hosts=hosts,
         use_ssl=use_ssl,
         verify_certs=verify_certs,
@@ -480,7 +480,7 @@ def stac_search(  # pylint: disable=too-many-arguments, too-many-positional-argu
 
     # @todo include support for third coordinate in bbox
 
-    search = Search(using=es_client, index="stac", doc_type="_doc")
+    search = Search(using=es_client, index="stac")
     # https://stackoverflow.com/questions/39263663/elasticsearch-dsl-py-query-formation
     query = search.query()
     if start_date or end_date:

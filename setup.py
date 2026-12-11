@@ -28,14 +28,9 @@ extra_reqs = {
         "retry",
         # The packages below are used by lambdas and need to be installed locally
         # for testing to work
-        # Used in elasticsearch lambda. This needs to be <7.14.0 to avoid the
-        #   "The client noticed that the server is not a supported distribution of Elasticsearch"
-        #   error message.
+        # Used in elasticsearch lambda (OpenSearch client, includes the DSL).
         # Changes here must also be reflected in pre-commit mypy additional dependencies
-        "elasticsearch>=7.0.0,<7.14.0",
-        "elasticsearch-dsl>=7.0.0,<8.0.0",
-        # elasticsearch 7.13.4 requires urllib3<2,>=1.21.1
-        "urllib3<2,>=1.21.1",
+        "opensearch-py>=2.8.0,<3.0.0",
         "aws-requests-auth",
         # Used in process_new_scene_queue lambda.
         "utm",
