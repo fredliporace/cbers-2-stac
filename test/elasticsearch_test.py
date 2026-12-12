@@ -8,9 +8,11 @@ import time
 from test.conftest import ENDPOINT_URL
 
 import boto3
+import opensearchpy
 import pytest
+from opensearchpy import OpenSearch
+from opensearchpy.helpers import BulkIndexError
 
-import elasticsearch
 from cbers2stac.elasticsearch.es import (
     bulk_create_document_in_index,
     create_document_in_index,
@@ -26,11 +28,10 @@ from cbers2stac.elasticsearch.es import (
     stac_search,
     strip_stac_item,
 )
-from elasticsearch import Elasticsearch
 
 
 @pytest.fixture
-def es_client(request) -> Elasticsearch:
+def es_client(request) -> OpenSearch:
     """Elasticsarch client"""
 
     domain_name = "my-domain"
@@ -45,18 +46,18 @@ def es_client(request) -> Elasticsearch:
 
         # Delete all indices
         if client:
-            elasticsearch.client.IndicesClient(client).delete("*")
+            opensearchpy.client.IndicesClient(client).delete("*")
         # Delete ES domains
         if es_client:
-            es_client.delete_elasticsearch_domain(DomainName=domain_name)
+            es_client.delete_domain(DomainName=domain_name)
 
     # Hook teardown (finalizer) code
     request.addfinalizer(fin)
 
     # Create domain to start localstack's ES service
-    es_client = boto3.client("es", endpoint_url=ENDPOINT_URL)
-    result = es_client.create_elasticsearch_domain(
-        DomainName=domain_name, ElasticsearchVersion="7.7"
+    es_client = boto3.client("opensearch", endpoint_url=ENDPOINT_URL)
+    result = es_client.create_domain(
+        DomainName=domain_name, EngineVersion="OpenSearch_2.11"
     )
 
     # We do not need to split the endpoint anymore
@@ -83,7 +84,7 @@ def es_client(request) -> Elasticsearch:
     return client
 
 
-def populate_es_test_case_1(es_client: Elasticsearch):
+def populate_es_test_case_1(es_client: OpenSearch):
     """
     Populate ES instance with two items, one CB4 MUX and other
     CB4 AWFI
@@ -100,15 +101,11 @@ def populate_es_test_case_1(es_client: Elasticsearch):
 
     for stac_item in stac_items:
         create_document_in_index(es_client=es_client, stac_item=stac_item)
-    assert es_client.exists(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
-    assert es_client.exists(
-        index="stac", doc_type="_doc", id="CBERS_4_AWFI_20170409_167_123_L4"
-    )
+    assert es_client.exists(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
+    assert es_client.exists(index="stac", id="CBERS_4_AWFI_20170409_167_123_L4")
 
 
-def populate_es_test_case_2(es_client: Elasticsearch):
+def populate_es_test_case_2(es_client: OpenSearch):
     """
     Extends populate_es_test_case_1 with Amazonia1 example.
     """
@@ -122,9 +119,7 @@ def populate_es_test_case_2(es_client: Elasticsearch):
         stac_items.append(fin.read())
     for stac_item in stac_items:
         create_document_in_index(es_client=es_client, stac_item=stac_item)
-    assert es_client.exists(
-        index="stac", doc_type="_doc", id="AMAZONIA_1_WFI_20220810_033_018_L4"
-    )
+    assert es_client.exists(index="stac", id="AMAZONIA_1_WFI_20220810_033_018_L4")
 
 
 def test_parse_datetime():
@@ -203,44 +198,34 @@ def test_create_index(es_client):
 def test_create_document_in_index(es_client):
     """test_create_document_in_index"""
 
-    assert not es_client.exists(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
+    assert not es_client.exists(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
     with open(
         "test/fixtures/ref_CBERS_4_MUX_20170528_090_084_L2.json", "r", encoding="utf-8"
     ) as fin:
         stac_item = fin.read()
     create_document_in_index(es_client=es_client, stac_item=stac_item)
-    doc = es_client.get(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
+    doc = es_client.get(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
     assert doc["_source"]["id"] == "CBERS_4_MUX_20170528_090_084_L2"
 
     # Calling create again should raise an exception...
-    with pytest.raises(elasticsearch.ConflictError):
+    with pytest.raises(opensearchpy.ConflictError):
         create_document_in_index(es_client=es_client, stac_item=stac_item)
 
     # .. unless we use upsert
     create_document_in_index(
         es_client=es_client, stac_item=stac_item, update_if_exists=True
     )
-    assert es_client.exists(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
+    assert es_client.exists(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
 
     # Reset index and call create with upsert option
     es_client.indices.delete(index="stac")
     create_stac_index(es_client, timeout=60)
 
-    assert not es_client.exists(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
+    assert not es_client.exists(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
     create_document_in_index(
         es_client=es_client, stac_item=stac_item, update_if_exists=True
     )
-    doc = es_client.get(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
+    doc = es_client.get(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
     assert doc["_source"]["id"] == "CBERS_4_MUX_20170528_090_084_L2"
 
     # Checking AMAZONIA1 case
@@ -251,18 +236,14 @@ def test_create_document_in_index(es_client):
     ) as fin:
         stac_item = fin.read()
     create_document_in_index(es_client=es_client, stac_item=stac_item)
-    doc = es_client.get(
-        index="stac", doc_type="_doc", id="AMAZONIA_1_WFI_20220810_033_018_L4"
-    )
+    doc = es_client.get(index="stac", id="AMAZONIA_1_WFI_20220810_033_018_L4")
     assert doc["_source"]["id"] == "AMAZONIA_1_WFI_20220810_033_018_L4"
 
 
 def test_create_stripped_document_in_index(es_client):
     """test_create_stripped_document_in_index"""
 
-    assert not es_client.exists(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
+    assert not es_client.exists(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
     with open(
         "test/fixtures/ref_CBERS_4_MUX_20170528_090_084_L2.json", "r", encoding="utf-8"
     ) as fin:
@@ -270,18 +251,14 @@ def test_create_stripped_document_in_index(es_client):
     create_document_in_index(
         es_client=es_client, stac_item=json.dumps(strip_stac_item(stac_item))
     )
-    doc = es_client.get(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
+    doc = es_client.get(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
     assert doc["_source"]["id"] == "CBERS_4_MUX_20170528_090_084_L2"
 
 
 def test_bulk_create_document_in_index(es_client):
     """test_bulk_create_document_in_index"""
 
-    assert not es_client.exists(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
+    assert not es_client.exists(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
 
     # Two distinct items, create
     # Does not use populate_es_test_case_1 here since we are
@@ -301,18 +278,14 @@ def test_bulk_create_document_in_index(es_client):
     )
     assert inserted_items == len(stac_items)
 
-    doc = es_client.get(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
+    doc = es_client.get(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
     assert doc["_source"]["id"] == "CBERS_4_MUX_20170528_090_084_L2"
 
-    doc = es_client.get(
-        index="stac", doc_type="_doc", id="CBERS_4_AWFI_20170409_167_123_L4"
-    )
+    doc = es_client.get(index="stac", id="CBERS_4_AWFI_20170409_167_123_L4")
     assert doc["_source"]["id"] == "CBERS_4_AWFI_20170409_167_123_L4"
 
     # Calling create again should raise an exception...
-    with pytest.raises(elasticsearch.helpers.BulkIndexError):
+    with pytest.raises(BulkIndexError):
         bulk_create_document_in_index(es_client=es_client, stac_items=stac_items)
 
     # ...unless we use update_if_exists option
@@ -320,14 +293,10 @@ def test_bulk_create_document_in_index(es_client):
         es_client=es_client, stac_items=stac_items, update_if_exists=True
     )
 
-    doc = es_client.get(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
+    doc = es_client.get(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
     assert doc["_source"]["id"] == "CBERS_4_MUX_20170528_090_084_L2"
 
-    doc = es_client.get(
-        index="stac", doc_type="_doc", id="CBERS_4_AWFI_20170409_167_123_L4"
-    )
+    doc = es_client.get(index="stac", id="CBERS_4_AWFI_20170409_167_123_L4")
     assert doc["_source"]["id"] == "CBERS_4_AWFI_20170409_167_123_L4"
 
 
@@ -344,26 +313,20 @@ def test_bulk_create_document_in_index_upsert(es_client):
     ) as fin:
         stac_items.append(fin.read())
 
-    assert not es_client.exists(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
+    assert not es_client.exists(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
 
     bulk_create_document_in_index(
         es_client=es_client, stac_items=stac_items, update_if_exists=True
     )
 
-    doc = es_client.get(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
+    doc = es_client.get(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
     assert doc["_source"]["id"] == "CBERS_4_MUX_20170528_090_084_L2"
 
-    doc = es_client.get(
-        index="stac", doc_type="_doc", id="CBERS_4_AWFI_20170409_167_123_L4"
-    )
+    doc = es_client.get(index="stac", id="CBERS_4_AWFI_20170409_167_123_L4")
     assert doc["_source"]["id"] == "CBERS_4_AWFI_20170409_167_123_L4"
 
 
-def test_basic_search(es_client: Elasticsearch):
+def test_basic_search(es_client: OpenSearch):
     """test_basic_search"""
 
     populate_es_test_case_1(es_client)
@@ -450,7 +413,7 @@ def test_basic_search(es_client: Elasticsearch):
     assert res[0].to_dict()["properties"]["cbers:path"] == 90
 
 
-def test_basic_search_am1(es_client: Elasticsearch):
+def test_basic_search_am1(es_client: OpenSearch):
     """
     Extends test_basic_search with Amazonia1 data.
     """
@@ -642,12 +605,8 @@ def test_collection_filter_search(es_client):
     # for a possibly better solution
     time.sleep(2)
 
-    assert es_client.exists(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
-    assert es_client.exists(
-        index="stac", doc_type="_doc", id="CBERS_4_AWFI_20170409_167_123_L4"
-    )
+    assert es_client.exists(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
+    assert es_client.exists(index="stac", id="CBERS_4_AWFI_20170409_167_123_L4")
 
     empty_query = stac_search(es_client=es_client)
 
@@ -702,12 +661,8 @@ def test_feature_filter_search(es_client):
     # for a possibly better solution
     time.sleep(2)
 
-    assert es_client.exists(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
-    assert es_client.exists(
-        index="stac", doc_type="_doc", id="CBERS_4_AWFI_20170409_167_123_L4"
-    )
+    assert es_client.exists(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
+    assert es_client.exists(index="stac", id="CBERS_4_AWFI_20170409_167_123_L4")
 
     empty_query = stac_search(es_client=es_client)
 
@@ -779,12 +734,8 @@ def test_ids_filter_search(es_client):
     # for a possibly better solution
     time.sleep(2)
 
-    assert es_client.exists(
-        index="stac", doc_type="_doc", id="CBERS_4_MUX_20170528_090_084_L2"
-    )
-    assert es_client.exists(
-        index="stac", doc_type="_doc", id="CBERS_4_AWFI_20170409_167_123_L4"
-    )
+    assert es_client.exists(index="stac", id="CBERS_4_MUX_20170528_090_084_L2")
+    assert es_client.exists(index="stac", id="CBERS_4_AWFI_20170409_167_123_L4")
 
     empty_query = stac_search(es_client=es_client)
 

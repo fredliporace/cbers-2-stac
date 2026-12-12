@@ -697,8 +697,9 @@ class CBERS2STACStack(Stack):
         esd = elasticsearch.Domain(
             self,
             id="cbers2stac",
-            # This is the version currently used by localstack
-            version=elasticsearch.EngineVersion.ELASTICSEARCH_7_7,
+            # In-place hops: Elasticsearch 7.7 -> OpenSearch 1.3 -> 2.19.
+            # 2.19 is also the required step before any OpenSearch 3.x upgrade.
+            version=elasticsearch.EngineVersion.open_search("2.19"),
             ebs=elasticsearch.EbsOptions(
                 enabled=True, volume_size=settings.es_volume_size
             ),
@@ -714,7 +715,10 @@ class CBERS2STACStack(Stack):
                 )
             ],
             removal_policy=RemovalPolicy.DESTROY,
-            enable_version_upgrade=False,
+            # Upgrade the engine in place when ``version`` changes. Without
+            # this, CloudFormation replaces the domain and, with
+            # RemovalPolicy.DESTROY, deletes the old one and its indices.
+            enable_version_upgrade=True,
         )
 
         # Add environment for lambdas
