@@ -1,6 +1,27 @@
 """Setup cbers-2-stac."""
 
+from pathlib import Path
+
 from setuptools import find_packages, setup
+
+HERE = Path(__file__).resolve().parent
+
+
+def lambda_requirements() -> list[str]:
+    """
+    Return the requirements of every lambda bundle.
+
+    These are the same requirements.txt files that pip-on-lambdas.sh installs
+    into each lambda directory, so tests run against the bundles' own pins.
+    """
+    reqs = []
+    for req_file in sorted(HERE.glob("cbers2stac/*/requirements.txt")):
+        for line in req_file.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                reqs.append(line)
+    return reqs
+
 
 with open("README.md", encoding="utf-8") as f:
     long_description = f.read()
@@ -26,14 +47,10 @@ extra_reqs = {
         "tox",
         "docker",
         "retry",
-        # The packages below are used by lambdas and need to be installed locally
-        # for testing to work
-        # Used in elasticsearch lambda (OpenSearch client, includes the DSL).
-        # Changes here must also be reflected in pre-commit mypy additional dependencies
-        "opensearch-py>=2.8.0,<3.0.0",
-        "aws-requests-auth",
-        # Used in process_new_scene_queue lambda.
-        "utm",
+        # Packages used by the lambdas, read from their requirements.txt files.
+        # Changes to the opensearch-py pin must also be reflected in the pre-commit
+        # mypy additional dependencies.
+        *lambda_requirements(),
     ],
     "deploy": ["pydantic", "pydantic-settings", "aws-cdk-lib", "constructs", "docker"],
 }
