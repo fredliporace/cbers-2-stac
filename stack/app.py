@@ -246,7 +246,7 @@ class CBERS2STACStack(Stack):
             ),
         )
 
-        # Queue for STAC items to be inserted into Elasticsearch. Subscribe to the
+        # Queue for STAC items to be inserted into OpenSearch. Subscribe to the
         # topic with new stac items
         self.create_queue(
             id="insert_into_elasticsearch_queue",
@@ -269,7 +269,7 @@ class CBERS2STACStack(Stack):
             )
         )
 
-        # Backup queue for STAC items inserted into Elasticsearch.
+        # Backup queue for STAC items inserted into OpenSearch.
         # This holds the same items received by "insert_into_elasticsearch_queue",
         # simply holding them for some time to allow recover from ES
         # cluster failures (see #78)
@@ -684,8 +684,8 @@ class CBERS2STACStack(Stack):
 
     def create_es_domain(self) -> None:
         """
-        Create Elasticsearch domain and complete configuration for lambdas
-        that uses it.
+        Create the OpenSearch domain and complete configuration for lambdas
+        that use it.
         """
 
         es_lambdas: List[aws_lambda.Function] = [
