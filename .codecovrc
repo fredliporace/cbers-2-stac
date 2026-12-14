@@ -4,9 +4,9 @@ omit =
   cbers2stac/elasticsearch/certifi/*
   cbers2stac/elasticsearch/charset_normalizer/*
   cbers2stac/elasticsearch/dateutil/*
-  cbers2stac/elasticsearch/elasticsearch/*
-  cbers2stac/elasticsearch/elasticsearch_dsl/*
+  cbers2stac/elasticsearch/events/*
   cbers2stac/elasticsearch/idna/*
+  cbers2stac/elasticsearch/opensearchpy/*
   cbers2stac/elasticsearch/requests/*
   cbers2stac/elasticsearch/six.py
   cbers2stac/elasticsearch/urllib3/*

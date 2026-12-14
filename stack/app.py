@@ -246,7 +246,7 @@ class CBERS2STACStack(Stack):
             ),
         )
 
-        # Queue for STAC items to be inserted into Elasticsearch. Subscribe to the
+        # Queue for STAC items to be inserted into OpenSearch. Subscribe to the
         # topic with new stac items
         self.create_queue(
             id="insert_into_elasticsearch_queue",
@@ -269,7 +269,7 @@ class CBERS2STACStack(Stack):
             )
         )
 
-        # Backup queue for STAC items inserted into Elasticsearch.
+        # Backup queue for STAC items inserted into OpenSearch.
         # This holds the same items received by "insert_into_elasticsearch_queue",
         # simply holding them for some time to allow recover from ES
         # cluster failures (see #78)
@@ -684,8 +684,8 @@ class CBERS2STACStack(Stack):
 
     def create_es_domain(self) -> None:
         """
-        Create Elasticsearch domain and complete configuration for lambdas
-        that uses it.
+        Create the OpenSearch domain and complete configuration for lambdas
+        that use it.
         """
 
         es_lambdas: List[aws_lambda.Function] = [
@@ -697,8 +697,9 @@ class CBERS2STACStack(Stack):
         esd = elasticsearch.Domain(
             self,
             id="cbers2stac",
-            # This is the version currently used by localstack
-            version=elasticsearch.EngineVersion.ELASTICSEARCH_7_7,
+            # In-place hops: Elasticsearch 7.7 -> OpenSearch 1.3 -> 2.19.
+            # 2.19 is also the required step before any OpenSearch 3.x upgrade.
+            version=elasticsearch.EngineVersion.open_search("2.19"),
             ebs=elasticsearch.EbsOptions(
                 enabled=True, volume_size=settings.es_volume_size
             ),
@@ -714,7 +715,10 @@ class CBERS2STACStack(Stack):
                 )
             ],
             removal_policy=RemovalPolicy.DESTROY,
-            enable_version_upgrade=False,
+            # Upgrade the engine in place when ``version`` changes. Without
+            # this, CloudFormation replaces the domain and, with
+            # RemovalPolicy.DESTROY, deletes the old one and its indices.
+            enable_version_upgrade=True,
         )
 
         # Add environment for lambdas

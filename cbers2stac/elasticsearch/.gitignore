@@ -4,9 +4,9 @@ bin/
 certifi/
 charset_normalizer/
 dateutil/
-elasticsearch/
-elasticsearch_dsl/
+events/
 idna/
+opensearchpy/
 requests/
 urllib3/
 six.py
