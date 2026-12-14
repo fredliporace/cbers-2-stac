@@ -1,3 +1,5 @@
-elasticsearch==7.13.4
-elasticsearch-dsl==7.4.0
+opensearch-py==2.8.0
 aws-requests-auth==0.4.3
+# opensearch-py would pull python-dateutil 4.x, which then shadows the Lambda
+# runtime's own copy. botocore in the runtime supports only <3.0.0.
+python-dateutil==2.9.0.post0

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Search domain upgraded in place from Elasticsearch 7.7 to OpenSearch 2.19 (via 1.3); lambdas use `opensearch-py`, `python-dateutil` pinned in the search lambda bundle, and `setup.py` reads the lambda requirements
 * Support for Amazonia-1
 * Development environment update to localstack V1.
 * `constraints.txt` included

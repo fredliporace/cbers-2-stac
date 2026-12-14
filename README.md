@@ -60,7 +60,9 @@ $ cdk bootstrap aws://${AWS_ACCOUNT_ID}/eu-central-1
 
 Create a ```.env``` file in the project root directory and configure your application. You should use ```.env_example``` as a guide, this file contains the documentation for all parameters.
 
-If `STAC_ENABLE_API` is set you should review the Elasticsearch domain configuration, for which some parameters are [hard-coded](https://github.com/fredliporace/cbers-2-stac/blob/dev/stack/app.py#L536-L552), see this [issue](https://github.com/fredliporace/cbers-2-stac/issues/61).
+If `STAC_ENABLE_API` is set you should review the OpenSearch domain configuration, for which some parameters are hard-coded in `create_es_domain` in [stack/app.py](stack/app.py), see this [issue](https://github.com/fredliporace/cbers-2-stac/issues/61). The domain runs OpenSearch 2.19. Instance types must use the `.search` suffix, for instance `t3.small.search`.
+
+The domain is created with in-place version upgrades enabled, so a change of engine version in `create_es_domain` upgrades the existing domain instead of replacing it. Upgrade one version hop per deploy, and take a manual snapshot before each hop. Lambdas and the API still use `es`/`elastic` in their resource names for compatibility.
 
 After the configuration is completed check if CDK shows the configured stack:
 
@@ -100,9 +102,9 @@ $ aws s3 cp ./ s3://[REPLACE_WITH_STAC_BUCKET_NAME] --recursive
 
 Replace `cbers-stac-1-0-0` with the given stac bucket name. The collections initially do not contain the links to the children, this is updated when a new scene is inserted at any level.
 
-## Creating the Elasticsearch index
+## Creating the OpenSearch index
 
-If ```STACK_ENABLE_API``` is set in the configuration you should now create the Elasticsearch index. This needs to be executed only once, right after the first deploy that enables the API. The index is created by the lambda ```create_elastic_index_lambda```, which may be executed from the AWS console or awscli. The function requires no parameters.
+If ```STACK_ENABLE_API``` is set in the configuration you should now create the OpenSearch index. This needs to be executed only once, right after the first deploy that enables the API. The index is created by the lambda ```create_elastic_index_lambda```, which may be executed from the AWS console or awscli. The function requires no parameters.
 
 It is recommended to change the cluster configuration to disable the automatic creation of indices. AFAIK this can't be done through CDK options, you need to directly access the domain configuration endpoint, see [example](https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-index_.html#index-creation).
 
@@ -182,9 +184,9 @@ cb2stac-redrive-sqs --src-url=https://... --dst-url=https://... --messages-no=10
 
 The jobs may also be re-queued using the new `Start DLQ redrive` now available from the AWS console.
 
-### Recovering from ElasticSearch (ES) cluster failures
+### Recovering from OpenSearch cluster failures
 
-#### Restore from ES snapshot
+#### Restore from a domain snapshot
 
 See [AWS documentation](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/managedomains-snapshots.html#managedomains-snapshot-restore).
 

@@ -17,6 +17,11 @@ import boto3
 import pytest
 import requests
 
+# Path-style endpoint for the test domain (OPENSEARCH_ENDPOINT_STRATEGY=path)
+TEST_OS_ENDPOINT = (
+    "http://localhost.localstack.cloud:4566/opensearch/us-east-1/my-domain"
+)
+
 
 def to_localstack_url(api_id: str, url: str):
     """
@@ -182,7 +187,7 @@ def test_item_search_get(
         FunctionName=lambda_func["FunctionName"],
         Environment={
             "Variables": {
-                "ES_ENDPOINT": "http://localhost.localstack.cloud:4566/es/us-east-1/my-domain",
+                "ES_ENDPOINT": TEST_OS_ENDPOINT,
                 # ES_PORT not required if we are using complete URL as ES_ENDPOINT
                 # "ES_PORT": "4566",
                 "ES_SSL": "NO",
@@ -191,6 +196,8 @@ def test_item_search_get(
     )
 
     populate_es_test_case_1(es_client)
+    # Make the new documents searchable before the lambda queries them
+    es_client.indices.refresh(index="stac")
 
     # Empty GET, return all 2 items
     original_url = api_gw_lambda_integrate_deploy(
@@ -294,13 +301,15 @@ def test_item_search_post(
         FunctionName=lambda_func["FunctionName"],
         Environment={
             "Variables": {
-                "ES_ENDPOINT": "http://localhost.localstack.cloud:4566/es/us-east-1/my-domain",
+                "ES_ENDPOINT": TEST_OS_ENDPOINT,
                 "ES_SSL": "NO",
             }
         },
     )
 
     populate_es_test_case_1(es_client)
+    # Make the new documents searchable before the lambda queries them
+    es_client.indices.refresh(index="stac")
 
     url = api_gw_lambda_integrate_deploy(
         api_client, api, api_resource, lambda_func, http_method="POST"
