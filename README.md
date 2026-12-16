@@ -184,6 +184,24 @@ cb2stac-redrive-sqs --src-url=https://... --dst-url=https://... --messages-no=10
 
 The jobs may also be re-queued using the new `Start DLQ redrive` now available from the AWS console.
 
+### Archive and catalog figures
+
+`cb2stac-archive-stats` ([utils/archive_stats.py](utils/archive_stats.py)) prints the archive bucket's object count and total size and the number of STAC items. Both are read from CloudWatch, so it runs in seconds:
+
+  * Archive: the S3 daily storage metrics `NumberOfObjects` and `BucketSizeBytes` (summed over all storage types) of `brazil-eosats` in `us-west-2`. S3 publishes them once a day, usually one or two days behind, and the report shows the date of the figures. They live in the account that owns the bucket (the AWS Open Data account), so pass a profile for it.
+  * STAC: the `SearchableDocuments` metric of the stack's OpenSearch domain, read in the account that runs this stack. It counts every document in the domain, and the STAC index holds nearly all of them.
+
+```bash
+# Both figures, one profile per account
+cb2stac-archive-stats --archive-profile opendata --stac-profile default
+
+# Only one of them, as JSON
+cb2stac-archive-stats --skip-archive --stac-profile default --json
+cb2stac-archive-stats --skip-stac --archive-profile opendata
+```
+
+Without the package installed run `python utils/archive_stats.py` with the same arguments (needs `boto3`). Other options: `--archive-bucket`, `--archive-region`, `--stac-region` (all default to the live deployment) and `--stac-domain`, needed only when more than one domain name starts with `cbers2stac`. The credentials need `cloudwatch:GetMetricStatistics` and `cloudwatch:ListMetrics` in the archive account, and those plus `es:ListDomainNames` and `sts:GetCallerIdentity` in the stack account.
+
 ### Recovering from OpenSearch cluster failures
 
 #### Restore from a domain snapshot
