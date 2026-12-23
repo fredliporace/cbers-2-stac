@@ -20,6 +20,7 @@
 * Ignoring `s3:TestEvent` events (https://github.com/fredliporace/cbers-2-stac/issues/45)
 * Tests with CBERS-4A WFI (https://github.com/fredliporace/cbers-2-stac/issues/92)
 * Checking _LEFT and _RIGHT xml files for CBERS-4A WFI (https://github.com/fredliporace/cbers-2-stac/issues/94)
+* STAC API search accepts a plain GeoJSON geometry in `intersects`, as defined in the API document. A GeoJSON Feature is still accepted (https://github.com/fredliporace/cbers-2-stac/issues/116)
 
 ## 1.0.0 (2021-06-09)
 

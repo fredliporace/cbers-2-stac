@@ -519,18 +519,26 @@ def process_intersects_filter(dsl_query, geometry: dict):
     geometry
 
     :param dsl_query: ES DSL object
-    :param geometry dict: geometry as GeoJSON
+    :param geometry dict: GeoJSON geometry, as defined in the STAC API. A
+                          GeoJSON Feature is also accepted for compatibility
+                          with previous versions, its geometry is used.
     :rtype: ES DSL object
     :return: DSL extended with query parameters
     """
 
+    # Only a Feature has a "geometry" member
+    geometry = geometry.get("geometry", geometry)
+
+    # "geometries" replaces "coordinates" in a GeometryCollection
+    shape = {
+        key: geometry[key]
+        for key in ("type", "coordinates", "geometries")
+        if key in geometry
+    }
     dsl_query = dsl_query.filter(
         "geo_shape",
         geometry={
-            "shape": {
-                "type": geometry["geometry"]["type"],
-                "coordinates": geometry["geometry"]["coordinates"],
-            },
+            "shape": shape,
             "relation": "intersects",
         },
     )
