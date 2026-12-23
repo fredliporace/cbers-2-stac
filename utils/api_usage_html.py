@@ -397,8 +397,8 @@ def origin_section(report: Dict[str, Any]) -> str:
 """
     else:
         html += """
-<p>The origin of the search requests is not known, because the access logs of
-the API stage are not enabled. Only the landing page logs its callers.</p>
+<p>The origin of the search requests is not known, because the API stage has no
+access logs for this period. Only the landing page logs its callers.</p>
 """
     return f"""{html}
 <h3>Landing page, {landing["requests"]:,} requests from
