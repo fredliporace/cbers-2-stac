@@ -1,5 +1,9 @@
 # https://github.com/samuelcolvin/pydantic/issues/1961#issuecomment-759522422
 [MASTER]
+# Import from the root of the repository only. Without this pylint also adds the
+# directory of each file without a package, such as cbers2stac/layers/common,
+# whose utils.py then hides the utils package.
+source-roots=.
 extension-pkg-whitelist=pydantic
 
 [SIMILARITIES]
