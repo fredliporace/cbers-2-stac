@@ -374,3 +374,22 @@ def test_item_search_post(
     fcol = json.loads(req.text)
     assert len(fcol["features"]) == 1
     assert fcol["features"][0]["id"] == "CBERS_4_MUX_20170528_090_084_L2"
+
+    # intersects, as a geometry and as a feature
+    geometry = {
+        "type": "Polygon",
+        "coordinates": [[[23, 13], [25, 13], [25, 15], [23, 15], [23, 13]]],
+    }
+    feature = {"type": "Feature", "properties": {}, "geometry": geometry}
+    for intersects in (geometry, feature):
+        body = {"intersects": intersects}
+        req = requests.post(url, data=json.dumps(body), timeout=30)
+        assert req.status_code == 200, req.text
+        fcol = json.loads(req.text)
+        assert len(fcol["features"]) == 1
+        assert fcol["features"][0]["id"] == "CBERS_4_MUX_20170528_090_084_L2"
+
+    # intersects with an invalid geometry, check error status code
+    body = {"intersects": {"type": "Polygon"}}
+    req = requests.post(url, data=json.dumps(body), timeout=30)
+    assert req.status_code == 400, req.text

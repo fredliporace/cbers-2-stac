@@ -681,7 +681,7 @@ def test_feature_filter_search(es_client):
 
 
 def test_process_intersects_filter(es_client):
-    """test_process_intersects_filter"""
+    """test_process_intersects_filter, geometry wrapped in a feature"""
 
     populate_es_test_case_1(es_client)
 
@@ -720,6 +720,62 @@ def test_process_intersects_filter(es_client):
     res = q_dsl.execute()
     assert res["hits"]["total"]["value"] == 1
     assert res[0].to_dict()["properties"]["instruments"][0] == "MUX"
+
+
+def test_process_intersects_filter_plain_geometry(es_client):
+    """
+    test_process_intersects_filter_plain_geometry, all GeoJSON geometry types
+    """
+
+    populate_es_test_case_1(es_client)
+    es_client.indices.refresh(index="stac")
+
+    mux_id = "CBERS_4_MUX_20170528_090_084_L2"
+    awfi_id = "CBERS_4_AWFI_20170409_167_123_L4"
+
+    # Points inside each one of the scenes and outside both
+    mux_point = [24.1, 14.3]
+    awfi_point = [-58.0, -20.5]
+    outside_point = [0.0, 0.0]
+    # Crosses the MUX scene only
+    line = [[22.0, 14.3], [26.0, 14.3]]
+    mux_ring = [[23, 13], [25, 13], [25, 15], [23, 15], [23, 13]]
+    awfi_ring = [[-59, -21], [-57, -21], [-57, -20], [-59, -20], [-59, -21]]
+
+    cases = [
+        ({"type": "Point", "coordinates": mux_point}, [mux_id]),
+        ({"type": "Point", "coordinates": outside_point}, []),
+        (
+            {"type": "MultiPoint", "coordinates": [mux_point, awfi_point]},
+            [awfi_id, mux_id],
+        ),
+        ({"type": "LineString", "coordinates": line}, [mux_id]),
+        ({"type": "MultiLineString", "coordinates": [line]}, [mux_id]),
+        ({"type": "Polygon", "coordinates": [mux_ring]}, [mux_id]),
+        (
+            {"type": "MultiPolygon", "coordinates": [[mux_ring], [awfi_ring]]},
+            [awfi_id, mux_id],
+        ),
+        (
+            {
+                "type": "GeometryCollection",
+                "geometries": [
+                    {"type": "Point", "coordinates": mux_point},
+                    {"type": "Polygon", "coordinates": [awfi_ring]},
+                ],
+            },
+            [awfi_id, mux_id],
+        ),
+    ]
+    for geometry, expected_ids in cases:
+        feature = {"type": "Feature", "properties": {}, "geometry": geometry}
+        # The plain geometry and the feature with the same geometry are equivalent
+        for intersects in (geometry, feature):
+            query = process_intersects_filter(
+                dsl_query=stac_search(es_client=es_client), geometry=intersects
+            )
+            ids = [item.to_dict()["id"] for item in query.execute()]
+            assert ids == expected_ids, intersects
 
 
 def test_ids_filter_search(es_client):

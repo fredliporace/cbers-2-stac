@@ -16,6 +16,18 @@ A live version of the stack is deployed to AWS and serve its contents in:
   * STAC API [endpoint](https://stac.scitekno.com.br/v100).
   * SNS topic for new scenes: `arn:aws:sns:us-west-2:769537946825:br-eo-stac-prod-stacitemtopic4BCE3141-Z8he7LYjqXFe`. This topic receive the complete STAC item for each ingested scene.
 
+## Searching by area
+
+`POST /search` returns the items that intersect the GeoJSON geometry in `intersects`, for instance:
+
+```bash
+$ curl -X POST https://stac.scitekno.com.br/v100/search \
+    -H "Content-Type: application/json" \
+    -d '{"intersects": {"type": "Point", "coordinates": [-47.9, -15.8]}, "limit": 5}'
+```
+
+All GeoJSON geometry types are accepted. A GeoJSON Feature is also accepted, in which case its geometry is used. `GET /search` does not support `intersects`, use `bbox` instead.
+
 # Deployment to AWS
 
 ## Install
