@@ -59,6 +59,7 @@ ENTRY_POINTS = """
 [console_scripts]
 cb2stac-redrive-sqs=utils.redrive_sqs_queue:main
 cb2stac-archive-stats=utils.archive_stats:main
+cb2stac-api-usage=utils.api_usage:main
 """
 
 setup(
