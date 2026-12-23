@@ -218,6 +218,33 @@ cb2stac-archive-stats --skip-stac --archive-profile opendata
 
 Without the package installed run `python utils/archive_stats.py` with the same arguments (needs `boto3`). Other options: `--archive-bucket`, `--archive-region`, `--stac-region` (all default to the live deployment) and `--stac-domain`, needed only when more than one domain name starts with `cbers2stac`. The credentials need `cloudwatch:GetMetricStatistics` and `cloudwatch:ListMetrics` in the archive account, and those plus `es:ListDomainNames` and `sts:GetCallerIdentity` in the stack account.
 
+### API usage and errors
+
+`cb2stac-api-usage` ([utils/api_usage.py](utils/api_usage.py)) reports the requests received by the STAC API, where they come from and the errors they get. It only reads CloudWatch metrics and logs, and writes one HTML file that opens without a server. It takes about half a minute for the default period of 30 days.
+
+```bash
+# Last 30 days, written to api-usage.html
+cb2stac-api-usage --profile default
+
+# One week that ends at a given UTC time
+cb2stac-api-usage --days 7 --end 2026-12-20T00:00 --output week.html
+
+# All the figures as JSON, no HTML file
+cb2stac-api-usage --json
+```
+
+Without the package installed run `python utils/api_usage.py` with the same arguments (needs `boto3`). Other options: `--region` and `--stack` (both default to the live deployment) and `--skip-networks`.
+
+When reading the report, note that:
+
+  * Requests that match no path or method of the API, such as `/collections`, are counted by the API Gateway metrics but not logged. The report shows them as `rejected`.
+  * The canary is identified by its path: it calls the API's own URL, which has no base path, while the other callers use the custom domain.
+  * The callers of `/search` and the rejected paths are only known if the API stage has access logs. Without them the origin covers just the landing page.
+  * IP addresses are matched on the local machine against the public list of networks from [IPtoASN](https://iptoasn.com/), which is downloaded in each run, and are not included in the report. `--skip-networks` avoids the download.
+  * The search endpoint returns status 400 for any exception, so the errors mix invalid requests with server errors.
+
+The credentials need `cloudformation:ListStackResources`, `apigateway:GET`, `logs:StartQuery`, `logs:GetQueryResults` and `cloudwatch:GetMetricData`. Logs Insights charges for the data it scans, which includes the API Gateway execution logs since the API was created.
+
 ### Recovering from OpenSearch cluster failures
 
 #### Restore from a domain snapshot

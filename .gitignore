@@ -20,3 +20,6 @@
 cdk.context.json
 cbers-2-stac.code-workspace
 .devcontainer/dev.env
+
+# Reports of cb2stac-api-usage
+api-usage*.html

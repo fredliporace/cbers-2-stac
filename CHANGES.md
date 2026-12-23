@@ -3,6 +3,7 @@
 ## Unreleased
 
 * API Gateway access logs, kept for 90 days, record the IP address, user agent, path and status of each STAC API request (https://github.com/fredliporace/cbers-2-stac/issues/118)
+* `cb2stac-api-usage` writes an HTML report of the STAC API requests, their origin and their errors from CloudWatch metrics and logs (https://github.com/fredliporace/cbers-2-stac/issues/118)
 * The canary alarm also sends a notification when the STAC API search endpoint comes back online (https://github.com/fredliporace/cbers-2-stac/issues/104)
 * `cb2stac-archive-stats` prints the archive bucket's object count and size and the STAC item count from CloudWatch metrics; `utils` is now a package so the `cb2stac-*` commands install
 * Search domain upgraded in place from Elasticsearch 7.7 to OpenSearch 2.19 (via 1.3); lambdas use `opensearch-py`, `python-dateutil` pinned in the search lambda bundle, and `setup.py` reads the lambda requirements
