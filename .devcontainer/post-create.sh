@@ -56,6 +56,9 @@ ls -ld /home/vscode/.cline-history/* 2>/dev/null || true
 
 echo "=== Cline persistence setup completed ==="
 
+# Required for VS Code extensions that store settings in ~/.config
+sudo chown -R vscode:vscode /home/vscode/.config || true
+
 # SSH keys
 echo "=== SSH setup ==="
 sudo chown -R vscode:vscode /home/vscode/.ssh || true
