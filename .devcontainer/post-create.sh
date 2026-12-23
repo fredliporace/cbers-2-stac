@@ -10,6 +10,20 @@ sudo chown -R vscode:vscode /var/run/docker.sock || true
 mkdir -p ~/.docker && echo '{}' > ~/.docker/config.json
 sudo chmod o+r+w /var/run/docker.sock 
 
+echo "=== Claude code persistence setup starting ==="
+sudo chown -R vscode:vscode ~/.claude
+echo "=== Claude code persistence setup completed ==="
+
+# The claude-code feature installs the npm package as root, so the auto-updater
+# (running as vscode) cannot replace it: "no write permission to npm prefix"
+echo "=== Claude code auto-update permissions ==="
+# Locate the install from the claude binary itself: `npm config get prefix` may
+# report the Dockerfile's nvm (~/.nvm), not the node feature's nvm that has claude
+CLAUDE_BIN="$(command -v claude || echo /usr/local/share/nvm/current/bin/claude)"
+CLAUDE_PREFIX="$(dirname "$(dirname "${CLAUDE_BIN}")")"
+sudo chown -R vscode:nvm "${CLAUDE_PREFIX}/lib/node_modules/@anthropic-ai" || true
+sudo chown -h vscode:nvm "${CLAUDE_PREFIX}/bin/claude" || true
+
 # Fix ownership on mounted volumes (Docker volumes are usually root:root)
 echo "=== AWS setup ==="
 sudo chown -R vscode:vscode /home/vscode/.aws || true
@@ -26,6 +40,9 @@ mkdir -p /home/vscode/.cline-history/{cache,checkpoints,settings,state,tasks}
 # Ensure the target globalStorage directory exists
 sudo mkdir -p /home/vscode/.vscode-server/data/User/globalStorage/saoudrizwan.claude-dev
 sudo chown -R vscode:vscode /home/vscode/.vscode-server/data || true
+# globalStorage may be a symlink to a persistent volume, which the recursive
+# chown above does not follow, so fix the Cline directory explicitly
+sudo chown -R vscode:vscode /home/vscode/.vscode-server/data/User/globalStorage/saoudrizwan.claude-dev || true
 
 # Create symlinks so Cline writes/reads from the persistent volume
 ln -sfn /home/vscode/.cline-history/cache    /home/vscode/.vscode-server/data/User/globalStorage/saoudrizwan.claude-dev/cache || true

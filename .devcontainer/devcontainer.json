@@ -9,7 +9,11 @@
 			"context": ".."
 	},
 	// Features to add to the dev container. More info: https://containers.dev/features.
-	// "features": {},
+	"features": {
+		"ghcr.io/devcontainers/features/node:2.1.2": {},
+		"ghcr.io/anthropics/devcontainer-features/claude-code:1": {},
+		"ghcr.io/devcontainers/features/github-cli:1": {}
+	},
 
 	// Use 'forwardPorts' to make a list of ports inside the container available locally.
 	// "forwardPorts": [],
@@ -62,8 +66,13 @@
 			"source": "kilo-config",
 			"target": "/home/vscode/.config/kilo",
 			"type": "volume"
+		},
+		// Claude
+		{
+			"source": "claude-code-config-${devcontainerId}",
+			"target": "/home/vscode/.claude",
+			"type": "volume"
 		}
-
 	],
 
 	// Use 'postCreateCommand' to run commands after the container is created.
