@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Tuple, Union
 
 from aws_requests_auth.boto_utils import BotoAWSRequestsAuth  # type: ignore
@@ -22,7 +23,6 @@ from cbers2stac.layers.common.utils import (
     get_client,
     get_collection_ids,
     get_collection_s3_key,
-    get_resource,
     next_page_get_method_params,
     parse_api_gateway_event,
     static_to_api_collection,
@@ -34,6 +34,10 @@ LOGGER = logging.getLogger()
 LOGGER.setLevel(logging.INFO)
 
 ES_CLIENT = None
+
+# Threads that read the STAC items of a page from S3. This is also the size of
+# boto3's default connection pool, more threads would need a larger pool.
+S3_READ_THREADS = 10
 
 
 def api_gw_lambda_integration(func):
@@ -101,8 +105,39 @@ def stac_item_from_s3_key(bucket: str, key: str):
     :return: stac item
     """
 
-    obj = get_resource("s3").Object(bucket, key)
-    return json.loads(obj.get()["Body"].read().decode("utf-8"))
+    obj = get_client("s3").get_object(Bucket=bucket, Key=key)
+    return json.loads(obj["Body"].read().decode("utf-8"))
+
+
+def stac_items_from_documents(documents: List[dict]) -> List[dict]:
+    """
+    Return the stac items for the documents found by a search, in the same
+    order.
+
+    If s3_key is present in a document then the original item is recovered from
+    the STAC bucket, otherwise the document is the item. The items are read in
+    parallel since a page may have hundreds of them.
+
+    :param documents list: documents from the index
+    :rtype: list
+    :return: stac items
+    """
+
+    if not any("s3_key" in document for document in documents):
+        return documents
+
+    bucket = os.environ["STAC_BUCKET"]
+    # The threads share this client. It is created here because clients are
+    # thread-safe but their creation is not.
+    get_client("s3")
+
+    def read_item(document: dict) -> dict:
+        if "s3_key" not in document:
+            return document
+        return stac_item_from_s3_key(bucket=bucket, key=document["s3_key"])
+
+    with ThreadPoolExecutor(max_workers=S3_READ_THREADS) as executor:
+        return list(executor.map(read_item, documents))
 
 
 def strip_stac_item(item: dict) -> dict:
@@ -871,18 +906,11 @@ def stac_search_endpoint_handler(
     results = {}
     results["stac_version"] = STAC_API_VERSION
     results["type"] = "FeatureCollection"
-    results["features"] = []
 
+    # cb2stac-api-usage counts these lines to get the number of items returned
     for item in res:
         LOGGER.info(item)
-        item_dict = item.to_dict()
-        # If s3_key is present then we recover the original item from
-        # the STAC bucket
-        if "s3_key" in item_dict:
-            item_dict = stac_item_from_s3_key(
-                bucket=os.environ["STAC_BUCKET"], key=item_dict["s3_key"]
-            )
-        results["features"].append(item_dict)
+    results["features"] = stac_items_from_documents([item.to_dict() for item in res])
 
     # Check need for rel=next object (paging)
     if document["page"] * document["limit"] < res["hits"]["total"]["value"]:
@@ -1011,17 +1039,7 @@ def wfs3_collectionid_items_endpoint_handler(
     res = query.execute()
     results = {}
     results["type"] = "FeatureCollection"
-    results["features"] = []
-
-    for item in res:
-        item_dict = item.to_dict()
-        # If s3_key is present then we recover the original item from
-        # the STAC bucket
-        if "s3_key" in item_dict:
-            item_dict = stac_item_from_s3_key(
-                bucket=os.environ["STAC_BUCKET"], key=item_dict["s3_key"]
-            )
-        results["features"].append(item_dict)
+    results["features"] = stac_items_from_documents([item.to_dict() for item in res])
 
     retmsg = {
         "statusCode": "200",
@@ -1074,17 +1092,7 @@ def wfs3_collectionid_featureid_endpoint_handler(
     res = query.execute()
     results = {}
     results["type"] = "FeatureCollection"
-    results["features"] = []
-
-    for item in res:
-        item_dict = item.to_dict()
-        # If s3_key is present then we recover the original item from
-        # the STAC bucket
-        if "s3_key" in item_dict:
-            item_dict = stac_item_from_s3_key(
-                bucket=os.environ["STAC_BUCKET"], key=item_dict["s3_key"]
-            )
-        results["features"].append(item_dict)
+    results["features"] = stac_items_from_documents([item.to_dict() for item in res])
 
     retmsg = {
         "statusCode": "200",

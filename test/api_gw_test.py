@@ -17,6 +17,11 @@ import boto3
 import pytest
 import requests
 
+from cbers2stac.elasticsearch.es import (
+    bulk_create_document_in_index,
+    stac_search_endpoint_handler,
+)
+
 # Path-style endpoint for the test domain (OPENSEARCH_ENDPOINT_STRATEGY=path)
 TEST_OS_ENDPOINT = (
     "http://localhost.localstack.cloud:4566/opensearch/us-east-1/my-domain"
@@ -393,3 +398,56 @@ def test_item_search_post(
     body = {"intersects": {"type": "Polygon"}}
     req = requests.post(url, data=json.dumps(body), timeout=30)
     assert req.status_code == 400, req.text
+
+
+@pytest.mark.s3_bucket_args("cbers-stac")
+def test_item_search_from_s3(monkeypatch, s3_bucket, es_client):
+    """
+    test_item_search_from_s3
+
+    The index holds stripped items, as in production, and the complete items
+    are read from the bucket
+    """
+
+    monkeypatch.setenv("STAC_BUCKET", "cbers-stac")
+    monkeypatch.setenv("ES_ENDPOINT", TEST_OS_ENDPOINT)
+    monkeypatch.setenv("ES_SSL", "NO")
+
+    with open(
+        "test/fixtures/ref_CBERS_4_MUX_20170528_090_084_L2.json", "r", encoding="utf-8"
+    ) as fin:
+        reference = fin.read()
+    items = []
+    for row in range(1, 26):
+        # Changes the id, the links and the assets of the reference item
+        item = reference.replace("090_084", f"090_{row:03d}")
+        items.append(json.loads(item))
+        s3_bucket[0].put_object(
+            Bucket="cbers-stac",
+            Key=items[-1]["links"][0]["href"].split("/", 3)[3],
+            Body=item,
+        )
+    # Indexed in reverse order, the search sorts the items by id
+    bulk_create_document_in_index(
+        es_client=es_client,
+        stac_items=[json.dumps(item) for item in reversed(items)],
+        stripped=True,
+    )
+    es_client.indices.refresh(index="stac")
+
+    # One page with 20 items and another with the last 5
+    for page, expected in ((1, items[:20]), (2, items[20:])):
+        ret = stac_search_endpoint_handler(
+            {
+                "httpMethod": "POST",
+                "body": json.dumps({"limit": 20, "page": page}),
+                "headers": {"Host": "localhost"},
+                "path": "/search",
+                "requestContext": {"path": "/search"},
+            },
+            None,
+        )
+        assert ret["statusCode"] == "200", ret["body"]
+        fcol = json.loads(ret["body"])
+        assert fcol["features"] == expected
+        assert ("links" in fcol) == (page == 1)
