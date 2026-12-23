@@ -733,10 +733,9 @@ def test_process_intersects_filter_plain_geometry(es_client):
     mux_id = "CBERS_4_MUX_20170528_090_084_L2"
     awfi_id = "CBERS_4_AWFI_20170409_167_123_L4"
 
-    # Points inside each one of the scenes and outside both
+    # Points inside each one of the scenes
     mux_point = [24.1, 14.3]
     awfi_point = [-58.0, -20.5]
-    outside_point = [0.0, 0.0]
     # Crosses the MUX scene only
     line = [[22.0, 14.3], [26.0, 14.3]]
     mux_ring = [[23, 13], [25, 13], [25, 15], [23, 15], [23, 13]]
@@ -744,7 +743,7 @@ def test_process_intersects_filter_plain_geometry(es_client):
 
     cases = [
         ({"type": "Point", "coordinates": mux_point}, [mux_id]),
-        ({"type": "Point", "coordinates": outside_point}, []),
+        ({"type": "Point", "coordinates": [0.0, 0.0]}, []),
         (
             {"type": "MultiPoint", "coordinates": [mux_point, awfi_point]},
             [awfi_id, mux_id],
