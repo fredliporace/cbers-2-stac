@@ -40,6 +40,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 import boto3
+from botocore.exceptions import ClientError
 
 try:
     from utils.api_usage_html import render_html
@@ -212,14 +213,21 @@ def run_query(logs, group: str, query: str, period: Period) -> List[Row]:
     A period that fills the row limit is split in two halves, so the rows of
     an aggregation may repeat a key and have to be added up by the caller.
     """
-    query_id = logs.start_query(
-        logGroupName=group,
-        startTime=period.start,
-        # Insights includes the end second
-        endTime=period.end - 1,
-        queryString=query,
-        limit=ROW_LIMIT,
-    )["queryId"]
+    try:
+        query_id = logs.start_query(
+            logGroupName=group,
+            startTime=period.start,
+            # Insights includes the end second
+            endTime=period.end - 1,
+            queryString=query,
+            limit=ROW_LIMIT,
+        )["queryId"]
+    except ClientError as exc:
+        # Insights refuses a period that ends before the log group was created
+        # or before the oldest log that it keeps, so there is nothing to read
+        if "log groups creation time" in exc.response["Error"]["Message"]:
+            return []
+        raise
     while True:
         resp = logs.get_query_results(queryId=query_id)
         if resp["status"] not in ("Scheduled", "Running"):
@@ -762,7 +770,7 @@ def collect_report(
         "landing_callers": summarize_callers(rows["landing"], networks),
         "access": (
             summarize_access(rows["access"], rows["access_start"], networks)
-            if res.access_log
+            if rows.get("access")
             else None
         ),
         "searches": summarize_searches(rows["searches"]),

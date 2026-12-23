@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import boto3
 import pytest
+from botocore.exceptions import ClientError
 from botocore.stub import ANY, Stubber
 
 from utils import api_usage
@@ -229,6 +230,29 @@ def test_run_query_reports_a_failure():
     logs = FakeLogs(lambda call: [])
     logs.get_query_results = lambda queryId: {"status": "Timeout", "results": []}
     with pytest.raises(RuntimeError, match="ended as Timeout"):
+        run_query(logs, "group", "query", Period(0, 10))
+
+
+def _refused(message):
+    """Function that fails as start_query does for a query it refuses."""
+
+    def start_query(**_):
+        error = {"Code": "MalformedQueryException", "Message": message}
+        raise ClientError({"Error": error}, "StartQuery")
+
+    return start_query
+
+
+def test_run_query_before_the_log_group():
+    """A period with no logs is empty, other refused queries are errors"""
+    logs = FakeLogs(lambda call: [])
+    logs.start_query = _refused(
+        "Query's end date and time is either before the log groups creation time "
+        "or exceeds the log groups log retention settings ([0,96])"
+    )
+    assert run_query(logs, "group", "query", Period(0, 10)) == []
+    logs.start_query = _refused("unexpected symbol found")
+    with pytest.raises(ClientError, match="unexpected symbol"):
         run_query(logs, "group", "query", Period(0, 10))
 
 
@@ -621,6 +645,13 @@ def test_collect_report():
     html = render_html(report)
     assert "The origin of the search requests is not known" in html
     assert "KeyError: &#x27;geometry&#x27;" in html
+
+
+def test_collect_report_before_the_access_logs():
+    """Access logs that are enabled but have no entries in the period"""
+    report = collect_report(_session(), _resources("access"), TWO_DAYS, None)
+    assert report["access"] is None
+    assert "has no\naccess logs for this period" in render_html(report)
 
 
 def test_render_html_escapes_the_callers_text():
