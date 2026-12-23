@@ -72,6 +72,12 @@
 			"source": "claude-code-config-${devcontainerId}",
 			"target": "/home/vscode/.claude",
 			"type": "volume"
+		},
+		// GitHub CLI
+		{
+		    "source": "gh-config",
+			"target": "/home/vscode/.config/gh",
+			"type": "volume"
 		}
 	],
 

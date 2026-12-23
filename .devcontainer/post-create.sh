@@ -59,6 +59,9 @@ echo "=== Cline persistence setup completed ==="
 # Required for VS Code extensions that store settings in ~/.config
 sudo chown -R vscode:vscode /home/vscode/.config || true
 
+# GitHub CLI persistence setup
+sudo chown -R vscode:vscode /home/vscode/.config/gh || true
+
 # SSH keys
 echo "=== SSH setup ==="
 sudo chown -R vscode:vscode /home/vscode/.ssh || true
