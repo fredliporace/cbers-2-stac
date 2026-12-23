@@ -1,5 +1,6 @@
 """App construction"""
 
+import json
 from test.conftest import (
     create_lambda_layer_from_dir,  # pylint: disable=no-name-in-module, import-error
 )
@@ -13,6 +14,7 @@ from aws_cdk import aws_dynamodb as dynamodb
 from aws_cdk import aws_events, aws_events_targets
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda
+from aws_cdk import aws_logs as logs
 from aws_cdk import aws_opensearchservice as elasticsearch
 from aws_cdk import aws_s3 as s3
 from aws_cdk import aws_s3_assets as s3_assets
@@ -640,12 +642,38 @@ class CBERS2STACStack(Stack):
         )
         data = Fn.transform("AWS::Include", {"Location": openapi_asset.s3_object_url})
         definition = apigateway.AssetApiDefinition.from_inline(data)
+        # Access logs record who calls the API, including the requests to
+        # unknown paths, which the execution logs leave out, see #118. The IP
+        # addresses are personal data, so the logs are not kept for long.
+        access_log_group = logs.LogGroup(
+            self,
+            "ApiAccessLogs",
+            retention=logs.RetentionDays.THREE_MONTHS,
+            removal_policy=RemovalPolicy.DESTROY,
+        )
+        # cb2stac-api-usage reads these names
+        access_log_format = {
+            "requestId": "$context.requestId",
+            "requestTime": "$context.requestTime",
+            "ip": "$context.identity.sourceIp",
+            "userAgent": "$context.identity.userAgent",
+            "httpMethod": "$context.httpMethod",
+            "path": "$context.path",
+            "status": "$context.status",
+            "responseLatency": "$context.responseLatency",
+        }
         apigw = apigateway.SpecRestApi(
             self,
             id="stacapi",
             api_definition=definition,
             deploy_options=apigateway.StageOptions(
-                logging_level=apigateway.MethodLoggingLevel.INFO
+                logging_level=apigateway.MethodLoggingLevel.INFO,
+                access_log_destination=apigateway.LogGroupLogDestination(
+                    access_log_group
+                ),
+                access_log_format=apigateway.AccessLogFormat.custom(
+                    json.dumps(access_log_format)
+                ),
             ),
         )
         # Canary to check search endpoint
