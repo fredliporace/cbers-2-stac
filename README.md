@@ -80,6 +80,8 @@ $ cdk deploy cbers2stac-dev
 
 The e-mail configured in `STACK_OPERATOR_EMAIL` receives execution alarms and while the first deploy is made it should receive a message requesting confirmation for the alarm topic subscription. Accept the request to receive the alarms.
 
+If `STACK_ENABLE_API` is set, a canary checks the API search endpoint every hour. The same e-mail receives an `ALARM` message when the check fails and an `OK` message when it passes again. While the endpoint stays offline no further messages are sent. An `OK` message is also sent when the alarm is evaluated for the first time after its creation.
+
 The stack output shows the SNS topic for new scenes and the API endpoint, if configured:
 ```bash
  ✅  cbers2stac-prod
