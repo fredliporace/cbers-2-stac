@@ -669,18 +669,23 @@ class CBERS2STACStack(Stack):
                 bucket=canary_artifacts_bucket
             ),
         )
-        # Fail alarm
+        # Canary alarm, notifies when the endpoint goes offline and when it
+        # comes back online, see #104. It uses SuccessPercent, reported by every
+        # run, since the Failed metric is only reported by the failed ones: with
+        # it the alarm leaves ALARM to INSUFFICIENT_DATA and never reaches OK.
+        # Missing data keeps the current state, so a late run does not notify.
         fail_canary_alarm = cloudwatch.Alarm(
             self,
             "FailCanaryAlarm",
-            metric=canary.metric_failed(period=Duration.hours(1)),
+            metric=canary.metric_success_percent(period=Duration.hours(1)),
             evaluation_periods=1,
-            threshold=0,
-            comparison_operator=ComparisonOperator.GREATER_THAN_THRESHOLD,
+            threshold=100,
+            comparison_operator=ComparisonOperator.LESS_THAN_THRESHOLD,
+            treat_missing_data=cloudwatch.TreatMissingData.IGNORE,
         )
-        fail_canary_alarm.add_alarm_action(
-            cw_actions.SnsAction(self.topics_["alarm_topic"])
-        )
+        canary_alarm_action = cw_actions.SnsAction(self.topics_["alarm_topic"])
+        fail_canary_alarm.add_alarm_action(canary_alarm_action)
+        fail_canary_alarm.add_ok_action(canary_alarm_action)
 
     def create_es_domain(self) -> None:
         """
