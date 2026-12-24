@@ -11,6 +11,7 @@ from test.elasticsearch_test import (  # pylint: disable=unused-import
     es_client,
     populate_es_test_case_1,
 )
+from typing import List, Tuple
 from urllib.parse import urlencode
 
 import boto3
@@ -28,7 +29,7 @@ AWFI_ID = "CBERS_4_AWFI_20170409_167_123_L4"  # 2017-04-09T14:09:23Z
 MUX_ID = "CBERS_4_MUX_20170528_090_084_L2"  # 2017-05-28T09:01:17Z
 
 # datetime parameter and the ids of the items expected from the search
-DATETIME_SEARCHES = (
+DATETIME_SEARCHES: List[Tuple[str, List[str]]] = [
     # Open intervals
     ("2017-05-01T00:00:00Z/..", [MUX_ID]),
     ("../2017-05-01T00:00:00Z", [AWFI_ID]),
@@ -42,7 +43,7 @@ DATETIME_SEARCHES = (
     # A date-time selects only the items at that instant
     ("2017-04-09T14:09:23Z", [AWFI_ID]),
     ("2017-04-09T14:09:22Z", []),
-)
+]
 
 
 def to_localstack_url(api_id: str, url: str):
