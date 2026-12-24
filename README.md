@@ -16,6 +16,16 @@ A live version of the stack is deployed to AWS and serve its contents in:
   * STAC API [endpoint](https://stac.scitekno.com.br/v100).
   * SNS topic for new scenes: `arn:aws:sns:us-west-2:769537946825:br-eo-stac-prod-stacitemtopic4BCE3141-Z8he7LYjqXFe`. This topic receive the complete STAC item for each ingested scene.
 
+## Errors of the search endpoint
+
+The body of an error is a JSON object with a message, `{"error": "..."}`. The status is:
+
+  * `400`: the request is invalid, for instance malformed JSON, an invalid `bbox` or `datetime`, an unsupported query operator, or a query rejected by OpenSearch. The message has the reason. Do not repeat the request without changing it.
+  * `503`: OpenSearch is unavailable or can't be reached. The same request may work later.
+  * `500`: any other error. The message is generic, the traceback is in the log of the search lambda.
+
+Clients may also get a `502` or `504` from API Gateway, for instance when a search takes too long.
+
 ## Searching by area
 
 `POST /search` returns the items that intersect the GeoJSON geometry in `intersects`, for instance:
@@ -256,7 +266,7 @@ When reading the report, note that:
   * The canary is identified by its path: it calls the API's own URL, which has no base path, while the other callers use the custom domain.
   * The callers of `/search` and the rejected paths are only known if the API stage has access logs. Without them the origin covers just the landing page.
   * IP addresses are matched on the local machine against the public list of networks from [IPtoASN](https://iptoasn.com/), which is downloaded in each run, and are not included in the report. `--skip-networks` avoids the download.
-  * The search endpoint returns status 400 for any exception, so the errors mix invalid requests with server errors.
+  * The errors of the search endpoint include the invalid requests, which are the groups `InvalidRequestError` and `RequestError`. The other groups are server errors, see [Errors of the search endpoint](#errors-of-the-search-endpoint). Before [issue 123](https://github.com/fredliporace/cbers-2-stac/issues/123) was fixed all of them returned status 400, so the 4xx figures of older periods include server errors.
 
 The credentials need `cloudformation:ListStackResources`, `apigateway:GET`, `logs:StartQuery`, `logs:GetQueryResults` and `cloudwatch:GetMetricData`. Logs Insights charges for the data it scans, which includes the API Gateway execution logs since the API was created.
 

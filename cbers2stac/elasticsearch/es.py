@@ -13,9 +13,12 @@ from aws_requests_auth.boto_utils import BotoAWSRequestsAuth  # type: ignore
 from opensearchpy import (  # type: ignore
     OpenSearch,
     Q,
+    RequestError,
     RequestsHttpConnection,
     Search,
+    TransportError,
 )
+from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 from opensearchpy.helpers import bulk
 
 from cbers2stac.layers.common.utils import (
@@ -33,6 +36,10 @@ logging.getLogger("botocore.credentials").disabled = True
 LOGGER = logging.getLogger()
 LOGGER.setLevel(logging.INFO)
 
+# Status of the OpenSearch responses that mean that the domain can't answer now:
+# overloaded (429) or not available (the others)
+OPENSEARCH_UNAVAILABLE = (429, 502, 503, 504)
+
 ES_CLIENT = None
 
 # Threads that read the STAC items of a page from S3. This is also the size of
@@ -43,9 +50,9 @@ S3_READ_THREADS = 10
 def api_gw_lambda_integration(func):
     """
     Decorator to include standard exception handling for API GW
-    lambda integration. Catches any exception and formats the message as JSON
-    content, with error code 400.
-    Include CORS headers in all responses
+    lambda integration. Catches any exception, logs its traceback and formats
+    the message as JSON content, see error_status_and_message for the status.
+    Include CORS headers in the successful responses
     Includes setup for localstack testing
     """
 
@@ -61,9 +68,10 @@ def api_gw_lambda_integration(func):
             return retmsg
         except Exception as excp:  # pylint: disable=broad-except
             LOGGER.error(traceback.format_exc())
+            status, message = error_status_and_message(excp)
             retmsg = {
-                "statusCode": "400",
-                "body": json.dumps({"error": str(excp)}, indent=2),
+                "statusCode": status,
+                "body": json.dumps({"error": message}, indent=2),
                 "headers": {
                     "Content-Type": "application/json",
                 },
@@ -71,6 +79,36 @@ def api_gw_lambda_integration(func):
             return retmsg
 
     return inner
+
+
+class InvalidRequestError(Exception):
+    """
+    The API request is invalid. The message is returned to the caller.
+    """
+
+
+def error_status_and_message(excp: Exception) -> Tuple[str, str]:
+    """
+    Return the HTTP status and the message that report an exception to the
+    caller of the API.
+
+    Only the messages about invalid requests are returned as they are, the
+    others may have internal details.
+
+    :param excp Exception: exception raised while processing the request
+    :return: "400" if the request is invalid, for this code or for OpenSearch,
+             "503" if OpenSearch is unavailable or can't be reached,
+             "500" for anything else
+    """
+
+    # RequestError is a response from OpenSearch with status 400
+    if isinstance(excp, (InvalidRequestError, RequestError)):
+        return "400", str(excp)
+    if isinstance(excp, OpenSearchConnectionError) or (
+        isinstance(excp, TransportError) and excp.status_code in OPENSEARCH_UNAVAILABLE
+    ):
+        return "503", "The search service is unavailable, try again later"
+    return "500", "Internal server error"
 
 
 def sqs_messages(queue: str):
@@ -239,6 +277,41 @@ def bulk_process_insert_queue(
             get_client("sqs").delete_message(QueueUrl=queue, ReceiptHandle=receipt)
 
 
+def parse_int(name: str, value: Any, minimum: int) -> int:
+    """
+    Parse an integer parameter from a STAC request.
+
+    :param name str: parameter name, used in the error message
+    :param value: ditto, a string or a number
+    :param minimum int: minimum accepted value
+    """
+
+    try:
+        number = int(value)
+    except (OverflowError, TypeError, ValueError) as excp:
+        raise InvalidRequestError(f"{name} must be an integer") from excp
+    if number < minimum:
+        raise InvalidRequestError(f"{name} must be at least {minimum}")
+    return number
+
+
+def parse_json_object(name: str, text: str) -> dict:
+    """
+    Parse a JSON object from a STAC request.
+
+    :param name str: what is being parsed, used in the error message
+    :param text str: JSON text
+    """
+
+    try:
+        parsed = json.loads(text)
+    except ValueError as excp:
+        raise InvalidRequestError(f"{name} is not valid JSON: {excp}") from excp
+    if not isinstance(parsed, dict):
+        raise InvalidRequestError(f"{name} must be a JSON object")
+    return parsed
+
+
 def parse_datetime(dtime: str | None) -> Tuple[str | None, str | None]:
     """
     Parse a datetime or period string from STAC request.
@@ -259,8 +332,11 @@ def parse_datetime(dtime: str | None) -> Tuple[str | None, str | None]:
     if not dtime:
         return None, None
 
+    if not isinstance(dtime, str):
+        raise InvalidRequestError("datetime must be a string")
     fields = dtime.split("/")
-    assert len(fields) < 3, "Can't parse " + dtime
+    if len(fields) > 2:
+        raise InvalidRequestError("Can't parse " + dtime)
     if len(fields) == 1:
         return dtime, dtime
     start, end = (None if field in ("", "..") else field for field in fields)
@@ -273,8 +349,14 @@ def bbox_to_es_envelope(els: List[float]) -> List[List[float]]:
     ES 7 envelope convention (top left lon, top lef lat),
              (bottom right lon, bottom right lat)
     """
-    assert len(els) == 4, els
-    assert els[0] <= els[2], "First lon corner is not western"
+    if (
+        not isinstance(els, list)
+        or len(els) != 4
+        or not all(isinstance(coord, (int, float)) for coord in els)
+    ):
+        raise InvalidRequestError("bbox must have 4 numbers")
+    if els[0] > els[2]:
+        raise InvalidRequestError("First lon corner is not western")
     # Make sure that output bbox is top - bottom
     if els[1] < els[3]:
         els[1], els[3] = els[3], els[1]
@@ -291,7 +373,10 @@ def parse_bbox(bbox: str) -> List[List[float]]:
     :param bbox str: input bbox as CSV
     """
 
-    els = [float(coord) for coord in bbox.split(",")]
+    try:
+        els = [float(coord) for coord in bbox.split(",")]
+    except ValueError as excp:
+        raise InvalidRequestError("bbox must have 4 numbers") from excp
     return bbox_to_es_envelope(els)
 
 
@@ -566,7 +651,10 @@ def process_intersects_filter(dsl_query, geometry: dict):
     """
 
     # Only a Feature has a "geometry" member
-    geometry = geometry.get("geometry", geometry)
+    if isinstance(geometry, dict):
+        geometry = geometry.get("geometry", geometry)
+    if not isinstance(geometry, dict):
+        raise InvalidRequestError("intersects must be a GeoJSON geometry")
 
     # "geometries" replaces "coordinates" in a GeometryCollection
     shape = {
@@ -595,6 +683,8 @@ def process_collections_filter(dsl_query: Search, collections: List[str]) -> Sea
     :return: DSL extended with query parameters
     """
 
+    if not isinstance(collections, list):
+        raise InvalidRequestError("collections must be a list")
     collection_or = Q(
         "bool",
         should=[Q("match", **{"collection": collection}) for collection in collections],
@@ -615,6 +705,8 @@ def process_ids_filter(dsl_query: Search, ids: List[str]) -> Search:
     :return: DSL extended with query parameters
     """
 
+    if not isinstance(ids, list):
+        raise InvalidRequestError("ids must be a list")
     list_or = Q(
         "bool",
         should=[Q("match", **{"id": id}) for id in ids],
@@ -650,12 +742,19 @@ def process_query_extension(dsl_query: Search, query_params: dict) -> Search:
     :return: DSL extended with query parameters
     """
 
+    if not isinstance(query_params, dict):
+        raise InvalidRequestError("query must be a JSON object")
     # See for reference on how to extend to complete STAC query extension
     # https://stackoverflow.com/questions/43138089/elasticsearch-dsl-python-unpack-q-queries
     # key is the property being queried
     for key in query_params:
-        assert isinstance(query_params[key], dict), "Query prop must be a dictionary"
+        if not isinstance(query_params[key], dict):
+            raise InvalidRequestError("Query prop must be a dictionary")
         for operator in query_params[key]:
+            if operator in ["startsWith", "endsWith", "contains"] and not isinstance(
+                query_params[key][operator], str
+            ):
+                raise InvalidRequestError(f"{operator} requires a string")
             if operator == "eq":
                 dsl_query = dsl_query.query(
                     Q("match", **{"properties." + key: query_params[key][operator]})
@@ -706,7 +805,7 @@ def process_query_extension(dsl_query: Search, query_params: dict) -> Search:
                     )
                 )
             else:
-                raise RuntimeError(f"{operator} is not a supported operator")
+                raise InvalidRequestError(f"{operator} is not a supported operator")
         # dsl_query = dsl_query.query(Q("match",
         #                              **{"properties."+key:query_params[key]}))
 
@@ -729,8 +828,8 @@ def query_from_event(  # pylint: disable=too-many-branches
         if qsp:
             document["bbox"] = parse_bbox(qsp.get("bbox", "-180,90,180,-90"))
             document["datetime"] = qsp.get("datetime", None)
-            document["limit"] = int(qsp.get("limit", "10"))
-            document["page"] = int(qsp.get("page", "1"))
+            document["limit"] = parse_int("limit", qsp.get("limit", "10"), minimum=0)
+            document["page"] = parse_int("page", qsp.get("page", "1"), minimum=1)
             if qsp.get("collections"):
                 document["collections"] = qsp.get("collections").split(",")
             else:
@@ -740,7 +839,7 @@ def query_from_event(  # pylint: disable=too-many-branches
             else:
                 document["ids"] = []
             if qsp.get("query"):
-                document["query"] = json.loads(qsp.get("query"))
+                document["query"] = parse_json_object("query", qsp.get("query"))
         else:
             document["bbox"] = parse_bbox("-180,90,180,-90")
             document["datetime"] = None
@@ -749,14 +848,14 @@ def query_from_event(  # pylint: disable=too-many-branches
             document["ids"] = []
     else:  # POST
         if event.get("body"):
-            document = json.loads(event["body"])
+            document = parse_json_object("The request body", event["body"])
         # bbox is not mandatory
         if document.get("bbox"):
             document["bbox"] = bbox_to_es_envelope(document["bbox"])
         else:
             document["bbox"] = None
-        document["limit"] = int(document.get("limit", "10"))
-        document["page"] = int(document.get("page", "1"))
+        document["limit"] = parse_int("limit", document.get("limit", "10"), minimum=0)
+        document["page"] = parse_int("page", document.get("page", "1"), minimum=1)
         # print(document)
 
     start, end = parse_datetime(document.get("datetime"))
