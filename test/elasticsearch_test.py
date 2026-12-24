@@ -14,6 +14,7 @@ from opensearchpy import OpenSearch
 from opensearchpy.helpers import BulkIndexError
 
 from cbers2stac.elasticsearch.es import (
+    InvalidRequestError,
     bulk_create_document_in_index,
     create_document_in_index,
     create_stac_index,
@@ -133,7 +134,7 @@ def test_parse_datetime():
     assert start == "2018-02-12T00:00:00Z"
     assert end == "2018-03-18T12:31:12Z"
 
-    with pytest.raises(AssertionError):
+    with pytest.raises(InvalidRequestError):
         start, end = parse_datetime("2018-02-12T00:00:00Z/2018-03-18T12:31:12Z/ERROR")
 
     start, end = parse_datetime(None)

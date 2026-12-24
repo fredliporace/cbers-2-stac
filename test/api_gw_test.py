@@ -389,6 +389,11 @@ def test_item_search_post(
         assert len(fcol["features"]) == 1
         assert fcol["features"][0]["id"] == "CBERS_4_MUX_20170528_090_084_L2"
 
+    # Invalid date, check error status code and the reason from OpenSearch
+    req = requests.post(url, data=json.dumps({"datetime": "2026-13-45"}), timeout=30)
+    assert req.status_code == 400, req.text
+    assert "RequestError(400" in json.loads(req.text)["error"]
+
     # intersects with an invalid geometry, check error status code
     body = {"intersects": {"type": "Polygon"}}
     req = requests.post(url, data=json.dumps(body), timeout=30)

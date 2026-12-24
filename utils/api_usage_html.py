@@ -452,8 +452,9 @@ def errors_section(report: Dict[str, Any]) -> str:
     latency = report["latency"]
     return f"""
 <h2>Errors</h2>
-<p>The search endpoint returns status 400 for any exception, so these groups mix
-invalid requests with errors of the server.</p>
+<p>InvalidRequestError and RequestError are invalid requests, with status 400. The
+others are errors of the server, with status 500 or 503. Before issue #123 was
+fixed the search endpoint returned status 400 for all of them.</p>
 {errors or '<p class="note">None in this period.</p>'}
 <h2>5xx responses</h2>
 <p>Responses less than 30 minutes apart are one row. In this period
