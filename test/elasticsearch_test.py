@@ -165,11 +165,18 @@ def test_parse_datetime():
 
     start, end = parse_datetime("2018-02-12T23:20:50Z")
     assert start == "2018-02-12T23:20:50Z"
-    assert end is None
+    assert end == "2018-02-12T23:20:50Z"
 
     start, end = parse_datetime("2018-02-12T00:00:00Z/2018-03-18T12:31:12Z")
     assert start == "2018-02-12T00:00:00Z"
     assert end == "2018-03-18T12:31:12Z"
+
+    # Open intervals
+    for dtime in ("2018-02-12T00:00:00Z/..", "2018-02-12T00:00:00Z/"):
+        assert parse_datetime(dtime) == ("2018-02-12T00:00:00Z", None)
+    for dtime in ("../2018-03-18T12:31:12Z", "/2018-03-18T12:31:12Z"):
+        assert parse_datetime(dtime) == (None, "2018-03-18T12:31:12Z")
+    assert parse_datetime("../..") == (None, None)
 
     with pytest.raises(AssertionError):
         start, end = parse_datetime("2018-02-12T00:00:00Z/2018-03-18T12:31:12Z/ERROR")

@@ -28,6 +28,21 @@ $ curl -X POST https://stac.scitekno.com.br/v100/search \
 
 All GeoJSON geometry types are accepted. A GeoJSON Feature is also accepted, in which case its geometry is used. `GET /search` does not support `intersects`, use `bbox` instead.
 
+## Searching by date
+
+`datetime` selects the items by acquisition date, in both `GET /search` and `POST /search`:
+
+  * `2026-11-01T00:00:00Z/2026-11-30T23:59:59Z`: between the two dates, inclusive.
+  * `2026-11-01T00:00:00Z/..`: from the date on.
+  * `../2026-11-30T23:59:59Z`: up to the date.
+  * `2026-11-01T13:05:10Z`: only at that instant.
+
+For instance:
+
+```bash
+$ curl "https://stac.scitekno.com.br/v100/search?collections=AMAZONIA1-WFI&datetime=2026-11-01T00:00:00Z/..&limit=5"
+```
+
 # Deployment to AWS
 
 ## Install
