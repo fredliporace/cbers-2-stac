@@ -245,6 +245,14 @@ When reading the report, note that:
 
 The credentials need `cloudformation:ListStackResources`, `apigateway:GET`, `logs:StartQuery`, `logs:GetQueryResults` and `cloudwatch:GetMetricData`. Logs Insights charges for the data it scans, which includes the API Gateway execution logs since the API was created.
 
+### Search performance
+
+The index holds only the searchable fields of each item. The search lambda reads the complete items of the page from the STAC bucket, `S3_READ_THREADS` at a time ([es.py](cbers2stac/elasticsearch/es.py)), so the duration of a search grows with the number of items it returns.
+
+Lambda assigns CPU in proportion to the memory, and these reads need CPU more than memory. The search lambda is created with 1024 MB for this reason, set in `create_api_lambdas` in [stack/app.py](stack/app.py). With the default 128 MB the reads take several seconds for a page with 100 items, in parallel or not.
+
+`cb2stac-api-usage` reports the search duration by number of items returned. Use it to compare the durations before and after a change.
+
 ### Recovering from OpenSearch cluster failures
 
 #### Restore from a domain snapshot

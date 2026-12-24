@@ -622,6 +622,10 @@ class CBERS2STACStack(Stack):
             },
             layers=[self.layers_["common_layer"]],
             timeout=Duration.seconds(55),
+            # Lambda assigns CPU in proportion to the memory. With the default
+            # 128 MB the CPU limits the reads of the items from S3, even in
+            # parallel, see #121.
+            memory_size=1024,
             dead_letter_queue=self.queues_["api_dead_letter_queue"],
             description="Implement /search endpoint",
         )
