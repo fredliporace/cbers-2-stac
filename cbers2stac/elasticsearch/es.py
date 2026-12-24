@@ -204,28 +204,31 @@ def bulk_process_insert_queue(
             get_client("sqs").delete_message(QueueUrl=queue, ReceiptHandle=receipt)
 
 
-def parse_datetime(dtime: str):
+def parse_datetime(dtime: str | None) -> Tuple[str | None, str | None]:
     """
     Parse a datetime or period string from STAC request.
 
     :param dtime str: input datetime:
                         A date-time: "2018-02-12T23:20:50Z"
-                        A period: "2018-02-12T00:00:00Z/2018-03-18T12:31:12Z"
-                          or "2018-02-12T00:00:00Z/P1M6DT12H31M12S", the
-                          former is not supported yet.
-                      None is returned if None is inpue
-    :return: start, end, equal to None if not defined
+                        A closed interval:
+                          "2018-02-12T00:00:00Z/2018-03-18T12:31:12Z"
+                        An open interval: "2018-02-12T00:00:00Z/.." or
+                          "../2018-03-18T12:31:12Z". An empty string is
+                          accepted in place of the double-dots.
+                        Durations, such as "2018-02-12T00:00:00Z/P1M6DT12H31M12S",
+                          are not supported.
+    :return: start, end. Both are the same for a date-time, None marks an open
+             end of an interval. Both are None if there is no input.
     """
 
     if not dtime:
         return None, None
 
     fields = dtime.split("/")
-    assert len(fields) < 3 and fields, "Can't parse " + dtime
-    start = fields[0]
-    end = None
-    if len(fields) == 2:
-        end = fields[1]
+    assert len(fields) < 3, "Can't parse " + dtime
+    if len(fields) == 1:
+        return dtime, dtime
+    start, end = (None if field in ("", "..") else field for field in fields)
     return start, end
 
 
@@ -443,8 +446,9 @@ def stac_search(  # pylint: disable=too-many-arguments, too-many-positional-argu
     Search STAC items
 
     :param es_client: Elasticsearch client
-    :param start_date str: ditto, format: 2014-10-21T20:03:12.963
-    :param end_date str: ditto, same format as above
+    :param start_date str: ditto, format: 2014-10-21T20:03:12.963, None for no
+                           lower limit
+    :param end_date str: ditto, same format as above, None for no upper limit
     :param bbox list: bounding box envelope, GeoJSON style
                       [[-180.0, -90.0], [180.0, 90.0]]
     :param limit int: max number of returned records
@@ -720,9 +724,7 @@ def query_from_event(  # pylint: disable=too-many-branches
         document["page"] = int(document.get("page", "1"))
         # print(document)
 
-    start, end = None, None
-    if document.get("datetime"):
-        start, end = parse_datetime(document["datetime"])
+    start, end = parse_datetime(document.get("datetime"))
 
     # Build basic query object
     query = stac_search(

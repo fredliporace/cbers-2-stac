@@ -451,6 +451,10 @@ def test_summarize_searches():
     """test_summarize_searches"""
     no_filter = {"sort": ["id"], "from": 0, "size": 10}
     rows = [_query_row(QUERY), _query_row(no_filter), _query_row("{'cut': [1, ")]
+    no_start = {"query": {"range": {"properties.datetime": {"lte": "2026-11-30"}}}}
+    years = summarize_searches([_query_row(no_start)])["years"]
+    assert [row["name"] for row in years] == ["(no start)"]
+
     found = summarize_searches(rows)
     assert (found["searches"], found["unreadable"], found["no_area"]) == (2, 1, 1)
     assert found["areas"] == [{"west": -50, "south": -20, "searches": 1}]

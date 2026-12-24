@@ -23,6 +23,28 @@ TEST_OS_ENDPOINT = (
 )
 
 
+# Ids of the items inserted by populate_es_test_case_1
+AWFI_ID = "CBERS_4_AWFI_20170409_167_123_L4"  # 2017-04-09T14:09:23Z
+MUX_ID = "CBERS_4_MUX_20170528_090_084_L2"  # 2017-05-28T09:01:17Z
+
+# datetime parameter and the ids of the items expected from the search
+DATETIME_SEARCHES = (
+    # Open intervals
+    ("2017-05-01T00:00:00Z/..", [MUX_ID]),
+    ("../2017-05-01T00:00:00Z", [AWFI_ID]),
+    ("2017-04-01T00:00:00Z/..", [AWFI_ID, MUX_ID]),
+    # The limits belong to the interval
+    ("2017-05-28T09:01:17Z/..", [MUX_ID]),
+    ("../2017-04-09T14:09:23Z", [AWFI_ID]),
+    # Closed intervals
+    ("2017-04-01T00:00:00Z/2017-05-01T00:00:00Z", [AWFI_ID]),
+    ("2017-04-01T00:00:00Z/2017-06-01T00:00:00Z", [AWFI_ID, MUX_ID]),
+    # A date-time selects only the items at that instant
+    ("2017-04-09T14:09:23Z", [AWFI_ID]),
+    ("2017-04-09T14:09:22Z", []),
+)
+
+
 def to_localstack_url(api_id: str, url: str):
     """
     Converts a API GW url to localstack
@@ -261,6 +283,14 @@ def test_item_search_get(
     assert len(fcol["features"]) == 1
     assert fcol["features"][0]["id"] == "CBERS_4_AWFI_20170409_167_123_L4"
 
+    # datetime
+    for dtime, ids in DATETIME_SEARCHES:
+        url = f"{original_url}?{urlencode({'datetime': dtime})}"
+        req = requests.get(url, timeout=30)
+        assert req.status_code == 200, req.text
+        fcol = json.loads(req.text)
+        assert [item["id"] for item in fcol["features"]] == ids, dtime
+
 
 @pytest.mark.api_gw_method_args(
     {
@@ -289,7 +319,7 @@ def test_item_search_get(
 )
 def test_item_search_post(
     api_gw_method, lambda_function, es_client
-):  # pylint: disable=too-many-locals
+):  # pylint: disable=too-many-locals,too-many-statements
     """
     test_item_search_post
     """
@@ -374,6 +404,13 @@ def test_item_search_post(
     fcol = json.loads(req.text)
     assert len(fcol["features"]) == 1
     assert fcol["features"][0]["id"] == "CBERS_4_MUX_20170528_090_084_L2"
+
+    # datetime
+    for dtime, ids in DATETIME_SEARCHES:
+        req = requests.post(url, data=json.dumps({"datetime": dtime}), timeout=30)
+        assert req.status_code == 200, req.text
+        fcol = json.loads(req.text)
+        assert [item["id"] for item in fcol["features"]] == ids, dtime
 
     # intersects, as a geometry and as a feature
     geometry = {

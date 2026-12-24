@@ -560,7 +560,9 @@ def summarize_searches(rows: List[Row]) -> Dict[str, Any]:
         counts["filters"].update(filters["others"])
         counts["limits"][query.get("size", 0)] += 1
         if filters["dates"]:
-            counts["years"][str(filters["dates"].get("gte", UNKNOWN))[:4]] += 1
+            start = filters["dates"].get("gte")
+            # An interval such as "../2026-11-30T23:59:59Z" has no start
+            counts["years"][str(start)[:4] if start else "(no start)"] += 1
         else:
             counts["years"]["(any date)"] += 1
         box = shape_box(filters["shape"])

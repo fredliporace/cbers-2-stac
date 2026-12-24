@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* STAC API search accepts open intervals in `datetime`, such as `2026-11-01T00:00:00Z/..`, and a single date-time returns only the items at that instant instead of all the later ones (https://github.com/fredliporace/cbers-2-stac/issues/122)
 * API Gateway access logs, kept for 90 days, record the IP address, user agent, path and status of each STAC API request (https://github.com/fredliporace/cbers-2-stac/issues/118)
 * `cb2stac-api-usage` writes an HTML report of the STAC API requests, their origin and their errors from CloudWatch metrics and logs (https://github.com/fredliporace/cbers-2-stac/issues/118)
 * The canary alarm also sends a notification when the STAC API search endpoint comes back online (https://github.com/fredliporace/cbers-2-stac/issues/104)
