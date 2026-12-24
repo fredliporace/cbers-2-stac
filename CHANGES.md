@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* STAC API search accepts open intervals in `datetime`, such as `2026-11-01T00:00:00Z/..`, and a single date-time returns only the items at that instant instead of all the later ones (https://github.com/fredliporace/cbers-2-stac/issues/122)
 * API Gateway access logs, kept for 90 days, record the IP address, user agent, path and status of each STAC API request (https://github.com/fredliporace/cbers-2-stac/issues/118)
 * `cb2stac-api-usage` writes an HTML report of the STAC API requests, their origin and their errors from CloudWatch metrics and logs (https://github.com/fredliporace/cbers-2-stac/issues/118)
 * The canary alarm also sends a notification when the STAC API search endpoint comes back online (https://github.com/fredliporace/cbers-2-stac/issues/104)
@@ -24,6 +25,7 @@
 * Tests with CBERS-4A WFI (https://github.com/fredliporace/cbers-2-stac/issues/92)
 * Checking _LEFT and _RIGHT xml files for CBERS-4A WFI (https://github.com/fredliporace/cbers-2-stac/issues/94)
 * STAC API search accepts a plain GeoJSON geometry in `intersects`, as defined in the API document. A GeoJSON Feature is still accepted (https://github.com/fredliporace/cbers-2-stac/issues/116)
+* STAC API search reads the items of a page from S3 in parallel, and its lambda has 1024 MB of memory instead of 128 MB, so searches that return many items are faster (https://github.com/fredliporace/cbers-2-stac/issues/121)
 
 ## 1.0.0 (2021-06-09)
 

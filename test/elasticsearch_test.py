@@ -4,6 +4,7 @@
 # pylint: disable=redefined-outer-name
 
 import json
+import threading
 import time
 from test.conftest import ENDPOINT_URL
 
@@ -13,6 +14,7 @@ import pytest
 from opensearchpy import OpenSearch
 from opensearchpy.helpers import BulkIndexError
 
+from cbers2stac.elasticsearch import es
 from cbers2stac.elasticsearch.es import (
     InvalidRequestError,
     bulk_create_document_in_index,
@@ -26,6 +28,7 @@ from cbers2stac.elasticsearch.es import (
     process_ids_filter,
     process_intersects_filter,
     process_query_extension,
+    stac_items_from_documents,
     stac_search,
     strip_stac_item,
 )
@@ -123,16 +126,58 @@ def populate_es_test_case_2(es_client: OpenSearch):
     assert es_client.exists(index="stac", id="AMAZONIA_1_WFI_20220810_033_018_L4")
 
 
+def test_stac_items_from_documents(monkeypatch):
+    """test_stac_items_from_documents"""
+
+    monkeypatch.setenv("STAC_BUCKET", "bucket")
+    two_reads = threading.Barrier(2, timeout=10)
+
+    def read_item(bucket: str, key: str):
+        """The first item is only read after the second one"""
+        assert bucket == "bucket"
+        if key in ("0", "1"):
+            two_reads.wait()
+        if key == "0":
+            time.sleep(0.2)
+        if key == "missing":
+            raise RuntimeError("missing item")
+        return {"id": key}
+
+    monkeypatch.setattr(es, "stac_item_from_s3_key", read_item)
+
+    assert not stac_items_from_documents([])
+
+    # Items are read in parallel, the order of the documents is kept
+    documents = [{"s3_key": str(num)} for num in range(3 * es.S3_READ_THREADS)]
+    # A document with no key is already the item
+    documents.insert(2, {"id": "complete"})
+    items = stac_items_from_documents(documents)
+    assert items == [
+        {"id": doc["s3_key"]} if "s3_key" in doc else doc for doc in documents
+    ]
+
+    # An error in a single item is not hidden
+    with pytest.raises(RuntimeError, match="missing item"):
+        stac_items_from_documents([{"s3_key": "2"}, {"s3_key": "missing"}])
+
+
 def test_parse_datetime():
     """test_parse_datetime"""
 
     start, end = parse_datetime("2018-02-12T23:20:50Z")
     assert start == "2018-02-12T23:20:50Z"
-    assert end is None
+    assert end == "2018-02-12T23:20:50Z"
 
     start, end = parse_datetime("2018-02-12T00:00:00Z/2018-03-18T12:31:12Z")
     assert start == "2018-02-12T00:00:00Z"
     assert end == "2018-03-18T12:31:12Z"
+
+    # Open intervals
+    for dtime in ("2018-02-12T00:00:00Z/..", "2018-02-12T00:00:00Z/"):
+        assert parse_datetime(dtime) == ("2018-02-12T00:00:00Z", None)
+    for dtime in ("../2018-03-18T12:31:12Z", "/2018-03-18T12:31:12Z"):
+        assert parse_datetime(dtime) == (None, "2018-03-18T12:31:12Z")
+    assert parse_datetime("../..") == (None, None)
 
     with pytest.raises(InvalidRequestError):
         start, end = parse_datetime("2018-02-12T00:00:00Z/2018-03-18T12:31:12Z/ERROR")

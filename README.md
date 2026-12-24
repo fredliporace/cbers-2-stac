@@ -38,6 +38,21 @@ $ curl -X POST https://stac.scitekno.com.br/v100/search \
 
 All GeoJSON geometry types are accepted. A GeoJSON Feature is also accepted, in which case its geometry is used. `GET /search` does not support `intersects`, use `bbox` instead.
 
+## Searching by date
+
+`datetime` selects the items by acquisition date, in both `GET /search` and `POST /search`:
+
+  * `2026-11-01T00:00:00Z/2026-11-30T23:59:59Z`: between the two dates, inclusive.
+  * `2026-11-01T00:00:00Z/..`: from the date on.
+  * `../2026-11-30T23:59:59Z`: up to the date.
+  * `2026-11-01T13:05:10Z`: only at that instant.
+
+For instance:
+
+```bash
+$ curl "https://stac.scitekno.com.br/v100/search?collections=AMAZONIA1-WFI&datetime=2026-11-01T00:00:00Z/..&limit=5"
+```
+
 # Deployment to AWS
 
 ## Install
@@ -254,6 +269,14 @@ When reading the report, note that:
   * The errors of the search endpoint include the invalid requests, which are the groups `InvalidRequestError` and `RequestError`. The other groups are server errors, see [Errors of the search endpoint](#errors-of-the-search-endpoint). Before [issue 123](https://github.com/fredliporace/cbers-2-stac/issues/123) was fixed all of them returned status 400, so the 4xx figures of older periods include server errors.
 
 The credentials need `cloudformation:ListStackResources`, `apigateway:GET`, `logs:StartQuery`, `logs:GetQueryResults` and `cloudwatch:GetMetricData`. Logs Insights charges for the data it scans, which includes the API Gateway execution logs since the API was created.
+
+### Search performance
+
+The index holds only the searchable fields of each item. The search lambda reads the complete items of the page from the STAC bucket, `S3_READ_THREADS` at a time ([es.py](cbers2stac/elasticsearch/es.py)), so the duration of a search grows with the number of items it returns.
+
+Lambda assigns CPU in proportion to the memory, and these reads need CPU more than memory. The search lambda is created with 1024 MB for this reason, set in `create_api_lambdas` in [stack/app.py](stack/app.py). With the default 128 MB the reads take several seconds for a page with 100 items, in parallel or not.
+
+`cb2stac-api-usage` reports the search duration by number of items returned. Use it to compare the durations before and after a change.
 
 ### Recovering from OpenSearch cluster failures
 

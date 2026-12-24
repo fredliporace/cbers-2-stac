@@ -11,16 +11,44 @@ from test.elasticsearch_test import (  # pylint: disable=unused-import
     es_client,
     populate_es_test_case_1,
 )
+from typing import List, Tuple
 from urllib.parse import urlencode
 
 import boto3
 import pytest
 import requests
 
+from cbers2stac.elasticsearch.es import (
+    bulk_create_document_in_index,
+    stac_search_endpoint_handler,
+)
+
 # Path-style endpoint for the test domain (OPENSEARCH_ENDPOINT_STRATEGY=path)
 TEST_OS_ENDPOINT = (
     "http://localhost.localstack.cloud:4566/opensearch/us-east-1/my-domain"
 )
+
+
+# Ids of the items inserted by populate_es_test_case_1
+AWFI_ID = "CBERS_4_AWFI_20170409_167_123_L4"  # 2017-04-09T14:09:23Z
+MUX_ID = "CBERS_4_MUX_20170528_090_084_L2"  # 2017-05-28T09:01:17Z
+
+# datetime parameter and the ids of the items expected from the search
+DATETIME_SEARCHES: List[Tuple[str, List[str]]] = [
+    # Open intervals
+    ("2017-05-01T00:00:00Z/..", [MUX_ID]),
+    ("../2017-05-01T00:00:00Z", [AWFI_ID]),
+    ("2017-04-01T00:00:00Z/..", [AWFI_ID, MUX_ID]),
+    # The limits belong to the interval
+    ("2017-05-28T09:01:17Z/..", [MUX_ID]),
+    ("../2017-04-09T14:09:23Z", [AWFI_ID]),
+    # Closed intervals
+    ("2017-04-01T00:00:00Z/2017-05-01T00:00:00Z", [AWFI_ID]),
+    ("2017-04-01T00:00:00Z/2017-06-01T00:00:00Z", [AWFI_ID, MUX_ID]),
+    # A date-time selects only the items at that instant
+    ("2017-04-09T14:09:23Z", [AWFI_ID]),
+    ("2017-04-09T14:09:22Z", []),
+]
 
 
 def to_localstack_url(api_id: str, url: str):
@@ -261,6 +289,14 @@ def test_item_search_get(
     assert len(fcol["features"]) == 1
     assert fcol["features"][0]["id"] == "CBERS_4_AWFI_20170409_167_123_L4"
 
+    # datetime
+    for dtime, ids in DATETIME_SEARCHES:
+        url = f"{original_url}?{urlencode({'datetime': dtime})}"
+        req = requests.get(url, timeout=30)
+        assert req.status_code == 200, req.text
+        fcol = json.loads(req.text)
+        assert [item["id"] for item in fcol["features"]] == ids, dtime
+
 
 @pytest.mark.api_gw_method_args(
     {
@@ -289,7 +325,7 @@ def test_item_search_get(
 )
 def test_item_search_post(
     api_gw_method, lambda_function, es_client
-):  # pylint: disable=too-many-locals
+):  # pylint: disable=too-many-locals,too-many-statements
     """
     test_item_search_post
     """
@@ -375,6 +411,13 @@ def test_item_search_post(
     assert len(fcol["features"]) == 1
     assert fcol["features"][0]["id"] == "CBERS_4_MUX_20170528_090_084_L2"
 
+    # datetime
+    for dtime, ids in DATETIME_SEARCHES:
+        req = requests.post(url, data=json.dumps({"datetime": dtime}), timeout=30)
+        assert req.status_code == 200, req.text
+        fcol = json.loads(req.text)
+        assert [item["id"] for item in fcol["features"]] == ids, dtime
+
     # intersects, as a geometry and as a feature
     geometry = {
         "type": "Polygon",
@@ -389,12 +432,66 @@ def test_item_search_post(
         assert len(fcol["features"]) == 1
         assert fcol["features"][0]["id"] == "CBERS_4_MUX_20170528_090_084_L2"
 
-    # Invalid date, check error status code and the reason from OpenSearch
-    req = requests.post(url, data=json.dumps({"datetime": "2026-13-45"}), timeout=30)
-    assert req.status_code == 400, req.text
-    assert "RequestError(400" in json.loads(req.text)["error"]
+    # Invalid dates, check error status code and the reason from OpenSearch
+    for dtime in ("2026-13-45", "2026-13-45/..", "../tomorrow", "2026-11-01/P1M"):
+        req = requests.post(url, data=json.dumps({"datetime": dtime}), timeout=30)
+        assert req.status_code == 400, req.text
+        assert "RequestError(400" in json.loads(req.text)["error"], dtime
 
     # intersects with an invalid geometry, check error status code
     body = {"intersects": {"type": "Polygon"}}
     req = requests.post(url, data=json.dumps(body), timeout=30)
     assert req.status_code == 400, req.text
+
+
+@pytest.mark.s3_bucket_args("cbers-stac")
+def test_item_search_from_s3(monkeypatch, s3_bucket, es_client):
+    """
+    test_item_search_from_s3
+
+    The index holds stripped items, as in production, and the complete items
+    are read from the bucket
+    """
+
+    monkeypatch.setenv("STAC_BUCKET", "cbers-stac")
+    monkeypatch.setenv("ES_ENDPOINT", TEST_OS_ENDPOINT)
+    monkeypatch.setenv("ES_SSL", "NO")
+
+    with open(
+        "test/fixtures/ref_CBERS_4_MUX_20170528_090_084_L2.json", "r", encoding="utf-8"
+    ) as fin:
+        reference = fin.read()
+    items = []
+    for row in range(1, 26):
+        # Changes the id, the links and the assets of the reference item
+        item = reference.replace("090_084", f"090_{row:03d}")
+        items.append(json.loads(item))
+        s3_bucket[0].put_object(
+            Bucket="cbers-stac",
+            Key=items[-1]["links"][0]["href"].split("/", 3)[3],
+            Body=item,
+        )
+    # Indexed in reverse order, the search sorts the items by id
+    bulk_create_document_in_index(
+        es_client=es_client,
+        stac_items=[json.dumps(item) for item in reversed(items)],
+        stripped=True,
+    )
+    es_client.indices.refresh(index="stac")
+
+    # One page with 20 items and another with the last 5
+    for page, expected in ((1, items[:20]), (2, items[20:])):
+        ret = stac_search_endpoint_handler(
+            {
+                "httpMethod": "POST",
+                "body": json.dumps({"limit": 20, "page": page}),
+                "headers": {"Host": "localhost"},
+                "path": "/search",
+                "requestContext": {"path": "/search"},
+            },
+            None,
+        )
+        assert ret["statusCode"] == "200", ret["body"]
+        fcol = json.loads(ret["body"])
+        assert fcol["features"] == expected
+        assert ("links" in fcol) == (page == 1)
