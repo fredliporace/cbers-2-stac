@@ -26,6 +26,7 @@
 * Checking _LEFT and _RIGHT xml files for CBERS-4A WFI (https://github.com/fredliporace/cbers-2-stac/issues/94)
 * STAC API search accepts a plain GeoJSON geometry in `intersects`, as defined in the API document. A GeoJSON Feature is still accepted (https://github.com/fredliporace/cbers-2-stac/issues/116)
 * STAC API search reads the items of a page from S3 in parallel, and its lambda has 1024 MB of memory instead of 128 MB, so searches that return many items are faster (https://github.com/fredliporace/cbers-2-stac/issues/121)
+* STAC API search waits 10 seconds for OpenSearch and tries once more, instead of waiting until API Gateway returns 504. It returns 503 if the second attempt is not answered either (https://github.com/fredliporace/cbers-2-stac/issues/128)
 
 ## 1.0.0 (2021-06-09)
 

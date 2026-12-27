@@ -46,6 +46,18 @@ ES_CLIENT = None
 # boto3's default connection pool, more threads would need a larger pool.
 S3_READ_THREADS = 10
 
+# Limits of the OpenSearch client used by the searches. OpenSearch may accept a
+# search and never answer it, so each attempt is dropped after a few seconds
+# and made once more. The timeouts are for connecting and for waiting for the
+# answer, in seconds. Two attempts take 26 s when both run out of time, the
+# response must be sent before the 29 s that API Gateway waits for the lambda,
+# see #128.
+SEARCH_CLIENT_OPTIONS: Dict[str, Any] = {
+    "timeout": (3, 10),
+    "max_retries": 1,
+    "retry_on_timeout": True,
+}
+
 
 def api_gw_lambda_integration(func):
     """
@@ -97,7 +109,8 @@ def error_status_and_message(excp: Exception) -> Tuple[str, str]:
 
     :param excp Exception: exception raised while processing the request
     :return: "400" if the request is invalid, for this code or for OpenSearch,
-             "503" if OpenSearch is unavailable or can't be reached,
+             "503" if OpenSearch is unavailable, can't be reached or doesn't
+             answer in time,
              "500" for anything else
     """
 
@@ -386,7 +399,8 @@ def es_connect(  # pylint: disable=too-many-arguments, too-many-positional-argum
     use_ssl: bool = True,
     verify_certs: bool = True,
     http_auth=None,
-    timeout: int = 60,
+    timeout: float | Tuple[float, float] = 60,
+    **transport_options,
 ) -> OpenSearch:
     """
     Connects to ES endpoint, returns Elasticsarch
@@ -397,7 +411,12 @@ def es_connect(  # pylint: disable=too-many-arguments, too-many-positional-argum
                 to be a RFC-1738 format URL, otherwise it is assumed
                 to be the host part of the endpoint.
       port: endpoint TCP port
-      timeout: timeout in seconds
+      timeout: timeout in seconds, or a tuple with the timeouts to connect
+               and to wait for the answer
+      transport_options: other options of the client's transport. By default a
+                         request is not repeated after a timeout, which is
+                         what the clients that write to the index need. The
+                         searches use SEARCH_CLIENT_OPTIONS.
 
     Returns:
       class OpenSearch
@@ -415,6 +434,7 @@ def es_connect(  # pylint: disable=too-many-arguments, too-many-positional-argum
         connection_class=RequestsHttpConnection,
         http_auth=http_auth,
         timeout=timeout,
+        **transport_options,
     )
     return es_client
 
@@ -975,6 +995,7 @@ def stac_search_endpoint_handler(
         use_ssl=(auth is not None),
         verify_certs=(auth is not None),
         http_auth=auth,
+        **SEARCH_CLIENT_OPTIONS,
     )
 
     query, document = query_from_event(es_client=es_client, event=event)
@@ -1125,6 +1146,7 @@ def wfs3_collectionid_items_endpoint_handler(
         use_ssl=(auth is not None),
         verify_certs=(auth is not None),
         http_auth=auth,
+        **SEARCH_CLIENT_OPTIONS,
     )
 
     cid = event["pathParameters"]["collectionId"]
@@ -1176,6 +1198,7 @@ def wfs3_collectionid_featureid_endpoint_handler(
         use_ssl=(auth is not None),
         verify_certs=(auth is not None),
         http_auth=auth,
+        **SEARCH_CLIENT_OPTIONS,
     )
 
     cid = event["pathParameters"]["collectionId"]
