@@ -348,8 +348,10 @@ def build_stac_item_keys(cbers_am, buckets, tif_files=None):
     Input:
     cbers_am(dict): CBERS_AM metadata
     buckets(dict): buckets identification
-    tif_files(list): names of the TIF files in the scene folder, required for
-                     CBERS-2/2B CCD and not used for the other cameras
+    tif_files(list): names of the TIF files in the scene folder. Required for
+                     CBERS-2/2B CCD, where the name of the red band can't be
+                     built from the XML: it is from CCD2XS if the scene has no
+                     CCD1XS file for it. Not used for the other cameras.
     """
 
     stac_item = OrderedDict()

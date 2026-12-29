@@ -224,8 +224,8 @@ def process_message(
         except ClientError:
             pass
     assert found, f"Can't find metadata for {metadata_keys['inpe_metadata']}"
-    # The other cameras do not need the listing, their TIF names are built from
-    # the metadata
+    # Only the listing tells if the red band of the CCD is from CCD1XS or CCD2XS.
+    # For the other cameras the TIF names are built from the metadata.
     tif_files = None
     if metadata_keys["quicklook_keys"]["camera"] == "CCD":
         tif_files = list_tif_files(
