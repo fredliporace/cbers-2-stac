@@ -285,7 +285,7 @@ def test_get_base_collection():
 
     for sat_mission in ["CBERS2", "CBERS2B"]:
         col = get_base_collection(sat_mission=sat_mission, camera="CCD")
-        assert col["providers"][1]["name"] == "Scitekno"
+        assert col["providers"][1]["name"] == "scitekno"
         assert col["providers"][1]["url"] == "https://scitekno.com.br"
 
 

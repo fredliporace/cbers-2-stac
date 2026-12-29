@@ -123,7 +123,7 @@ CBERS2_COMMON: Dict[str, Any] = {
             "url": "http://www.cbers.inpe.br",
         },
         {
-            "name": "Scitekno",
+            "name": "scitekno",
             "roles": ["processor"],
             "description": "Convert INPE's original TIFF to COG "
             "and copy to Amazon Web Services",
