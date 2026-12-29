@@ -24,7 +24,7 @@ The body of an error is a JSON object with a message, `{"error": "..."}`. The st
   * `503`: OpenSearch is unavailable, can't be reached, or did not answer in time. The same request may work later.
   * `500`: any other error. The message is generic, the traceback is in the log of the search lambda.
 
-If OpenSearch does not answer a search in 10 seconds the search is made once more, so a single stall only delays the response. After a second one the status is `503`, see [Search timeouts](#search-timeouts).
+A search waits up to 25 seconds for OpenSearch before the status is `503`, see [Search timeouts](#search-timeouts).
 
 Clients may also get a `502` or `504` from API Gateway, for instance when a request takes longer than 29 seconds.
 
@@ -282,15 +282,15 @@ Lambda assigns CPU in proportion to the memory, and these reads need CPU more th
 
 ### Search timeouts
 
-OpenSearch may accept a search and never answer it. `SEARCH_CLIENT_OPTIONS` in [es.py](cbers2stac/elasticsearch/es.py) limits how long the search lambda waits: 3 seconds to connect and 10 seconds for the answer, in at most two attempts. The second attempt is also made when the connection fails or when OpenSearch returns status 502, 503 or 504.
+OpenSearch may stop answering for 20 to 30 seconds, for instance when many searches arrive together. `SEARCH_CLIENT_OPTIONS` in [es.py](cbers2stac/elasticsearch/es.py) limits how long the search lambda waits: 3 seconds to connect and 25 seconds for the answer.
 
-A search that OpenSearch would answer after more than 10 seconds is also dropped and made again. This is rare, but it happens when many searches arrive together.
+API Gateway waits 29 seconds for the lambda. The lambda must stop waiting before that, with time left to start and to read the items, otherwise the caller gets a `504` from API Gateway instead of the `503` from the lambda. Consider this before changing the limits.
 
-Both attempts must fit in the 29 seconds that API Gateway waits for the lambda, otherwise the caller gets a `504` from API Gateway instead of the `503` from the lambda. Consider this before changing the limits.
+A search is not made again after a timeout, since a second wait would not fit in the 29 seconds. It is made once more when the connection fails, or when OpenSearch returns status 502, 503 or 504.
 
-The limits are only for the searches. The lambdas that create the index and insert items don't repeat a request after a timeout, since the first one may have been executed.
+The limits are only for the searches, the lambdas that create the index and insert items have their own.
 
-Each attempt without an answer is a line with `[status:N/A` in the log of the search lambda. `cb2stac-api-usage` counts them, by attempt and not by search, in the failed calls from the search lambda to OpenSearch.
+Each search without an answer is a line with `[status:N/A` in the log of the search lambda. `cb2stac-api-usage` counts them in the failed calls from the search lambda to OpenSearch.
 
 ### Recovering from OpenSearch cluster failures
 

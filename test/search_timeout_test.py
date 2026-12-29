@@ -21,7 +21,7 @@ SEARCH_RESPONSE = {
 
 
 class StallingHandler(BaseHTTPRequestHandler):
-    """Accepts all the requests but does not answer the first ones"""
+    """Fails or does not answer the first requests"""
 
     def do_POST(self):  # pylint: disable=invalid-name
         """Used by the client for the searches and for the bulk operations"""
@@ -29,6 +29,9 @@ class StallingHandler(BaseHTTPRequestHandler):
         self.server.requests += 1
         if self.server.requests <= self.server.stalls:
             self.server.finished.wait(timeout=30)
+            return
+        if self.server.requests <= self.server.failures:
+            self.send_error(503)
             return
         body = json.dumps(SEARCH_RESPONSE).encode("utf-8")
         self.send_response(200)
@@ -42,11 +45,13 @@ class StallingHandler(BaseHTTPRequestHandler):
 def fixture_opensearch(monkeypatch):
     """
     Server that takes the place of OpenSearch for the lambdas. Set its stalls
-    attribute to the number of requests that it leaves without an answer.
+    attribute to the number of requests that it leaves without an answer, or
+    failures to the number of requests that it answers with status 503.
     """
     server = ThreadingHTTPServer(("127.0.0.1", 0), StallingHandler)
     server.requests = 0
     server.stalls = 0
+    server.failures = 0
     server.finished = threading.Event()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setenv("ES_ENDPOINT", "127.0.0.1")
@@ -78,18 +83,26 @@ def fixture_search(request):
     return lambda: request.param(event, None)
 
 
-def test_one_stall(opensearch, search):
-    """The second attempt is answered, the caller does not notice the stall"""
+def test_stall(opensearch, search):
+    """There is no second attempt, even if it would be answered"""
     opensearch.stalls = 1
+    response = search()
+    assert response["statusCode"] == "503", response["body"]
+    assert opensearch.requests == 1
+
+
+def test_one_failure(opensearch, search):
+    """The second attempt is answered, the caller does not notice the failure"""
+    opensearch.failures = 1
     response = search()
     assert response["statusCode"] == "200", response["body"]
     assert json.loads(response["body"])["features"] == [{"id": "A"}]
     assert opensearch.requests == 2
 
 
-def test_two_stalls(opensearch, search):
+def test_two_failures(opensearch, search):
     """There is no third attempt, even if it would be answered"""
-    opensearch.stalls = 2
+    opensearch.failures = 2
     response = search()
     assert response["statusCode"] == "503", response["body"]
     assert opensearch.requests == 2
@@ -102,10 +115,10 @@ def test_no_stall(opensearch, search):
 
 
 def test_search_limits():
-    """All the attempts must run out of time before API Gateway does"""
+    """A search must run out of time before API Gateway does"""
     options = es.SEARCH_CLIENT_OPTIONS
-    attempts = options["max_retries"] + 1
-    assert attempts * sum(options["timeout"]) < API_GATEWAY_TIMEOUT
+    assert not options["retry_on_timeout"]
+    assert sum(options["timeout"]) < API_GATEWAY_TIMEOUT
 
 
 def test_write_is_not_repeated(opensearch):

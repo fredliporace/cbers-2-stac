@@ -46,16 +46,16 @@ ES_CLIENT = None
 # boto3's default connection pool, more threads would need a larger pool.
 S3_READ_THREADS = 10
 
-# Limits of the OpenSearch client used by the searches. OpenSearch may accept a
-# search and never answer it, so each attempt is dropped after a few seconds
-# and made once more. The timeouts are for connecting and for waiting for the
-# answer, in seconds. Two attempts take 26 s when both run out of time, the
-# response must be sent before the 29 s that API Gateway waits for the lambda,
-# see #128.
+# Limits of the OpenSearch client used by the searches. The timeouts are for
+# connecting and for waiting for the answer, in seconds. OpenSearch may stop
+# answering for 20 to 30 s, so the wait is as long as possible while leaving
+# time to send the response before the 29 s that API Gateway waits for the
+# lambda. For the same reason a search is not made again after a timeout, only
+# after a failed connection or a 502, 503 or 504 from OpenSearch, see #128.
 SEARCH_CLIENT_OPTIONS: Dict[str, Any] = {
-    "timeout": (3, 10),
+    "timeout": (3, 25),
     "max_retries": 1,
-    "retry_on_timeout": True,
+    "retry_on_timeout": False,
 }
 
 
@@ -413,10 +413,8 @@ def es_connect(  # pylint: disable=too-many-arguments, too-many-positional-argum
       port: endpoint TCP port
       timeout: timeout in seconds, or a tuple with the timeouts to connect
                and to wait for the answer
-      transport_options: other options of the client's transport. By default a
-                         request is not repeated after a timeout, which is
-                         what the clients that write to the index need. The
-                         searches use SEARCH_CLIENT_OPTIONS.
+      transport_options: other options of the client's transport. The searches
+                         use SEARCH_CLIENT_OPTIONS.
 
     Returns:
       class OpenSearch
