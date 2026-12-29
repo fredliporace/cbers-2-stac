@@ -9,7 +9,7 @@ class StackSettings(BaseSettings):  # pylint: disable=too-few-public-methods
     """Application settings"""
 
     name: str = "cbers2stac"
-    description: str = "CBERS 4/4A and Amazonia 1 STAC catalogs"
+    description: str = "CBERS 2/2B/4/4A and Amazonia 1 STAC catalogs"
     stage: str = "production"
     operator_email: str
     cost_center: str

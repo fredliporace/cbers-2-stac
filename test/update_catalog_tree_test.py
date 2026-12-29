@@ -285,11 +285,15 @@ def test_get_base_collection():
 
 
 @pytest.mark.parametrize(
-    "satellite, mission, camera",
-    [("CBERS", "4", "AWFI"), ("AMAZONIA", "1", "WFI")],
+    "satellite, mission, camera, gsd",
+    [
+        ("CBERS", "4", "AWFI", 64.0),
+        ("AMAZONIA", "1", "WFI", 64.0),
+        ("CBERS", "2B", "CCD", 20.0),
+    ],
 )
 def test_base_stac_catalog(
-    satellite: str, mission: str, camera: str
+    satellite: str, mission: str, camera: str, gsd: float
 ):  # pylint: disable=too-many-statements
     """base_stac_catalog_test"""
 
@@ -391,7 +395,7 @@ def test_base_stac_catalog(
         == "https://cbers-stac.s3.amazonaws.com/catalog.json"
     )
     assert collection["links"][2]["rel"] == "parent"
-    assert collection["summaries"]["gsd"] == [64.0]
+    assert collection["summaries"]["gsd"] == [gsd]
     assert collection["links"][2]["href"] == "../catalog.json"
     colv.validate_dict(collection)
 
@@ -416,7 +420,7 @@ def test_base_stac_catalog(
     )
     assert catalog["links"][2]["rel"] == "parent"
     assert catalog["links"][2]["href"] == "../catalog.json"
-    assert catalog["summaries"]["gsd"] == [64.0]
+    assert catalog["summaries"]["gsd"] == [gsd]
     colv.validate_dict(catalog)
 
     catalog = base_stac_catalog("cbers-stac", f"{satellite}", f"{mission}")

@@ -5,7 +5,7 @@ import json
 import logging
 import os
 import re
-from typing import Any, Dict, Generator
+from typing import Any, Dict, Generator, List
 from xml.etree.ElementTree import ParseError
 
 from botocore.exceptions import ClientError
@@ -148,6 +148,22 @@ def build_sns_topic_msg_attributes(stac_item):
     return message_attr
 
 
+def list_tif_files(bucket: str, folder: str) -> List[str]:
+    """
+    Return the names of the TIF files in a scene folder.
+
+    Input:
+    bucket(string): COG bucket
+    folder(string): scene folder, no trailing /
+    """
+    response = get_client("s3").list_objects_v2(
+        Bucket=bucket, Prefix=folder + "/", RequestPayer="requester"
+    )
+    assert not response["IsTruncated"], f"Too many files in {folder}"
+    names = [obj["Key"].split("/")[-1] for obj in response.get("Contents", [])]
+    return [name for name in names if name.endswith(".tif")]
+
+
 def process_message(
     msg: Dict[str, Any],
     buckets,
@@ -180,6 +196,7 @@ def process_message(
         "PAN5M",
         "WPM",
         "WFI",
+        "CCD",
     ), (
         "Unrecognized key: " + metadata_keys["quicklook_keys"]["camera"]
     )
@@ -207,11 +224,20 @@ def process_message(
         except ClientError:
             pass
     assert found, f"Can't find metadata for {metadata_keys['inpe_metadata']}"
+    # The other cameras do not need the listing, their TIF names are built from
+    # the metadata
+    tif_files = None
+    if metadata_keys["quicklook_keys"]["camera"] == "CCD":
+        tif_files = list_tif_files(
+            bucket=buckets["cog"],
+            folder="/".join(metadata_keys["inpe_metadata"].split("/")[0:-1]),
+        )
     stac_meta = convert_inpe_to_stac(
         inpe_metadata_filename=local_inpe_metadata,
         stac_metadata_filename=local_stac_item,
         buckets=buckets,
         thumbnail_extension=thumbnail_extension,
+        tif_files=tif_files,
     )
     # Upload STAC item file
     with open(local_stac_item, "rb") as data:

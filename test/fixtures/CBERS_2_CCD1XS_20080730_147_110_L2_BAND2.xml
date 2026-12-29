@@ -1,0 +1,602 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<prdf xmlns="http://www.gisplan.com.br/xmlsat" generator="G2T" generatorVersion="4.4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.gisplan.com.br/xmlsat /usr/local/etc/../etc/schemas/prdf.xsd">
+
+  <satellite>
+    <name>CBERS</name>
+    <number>2</number>
+    <instrument channel="1">CCD</instrument>
+  </satellite>
+
+  <software>G2T</software>
+
+  <version>4.4.0</version>
+
+  <revolutionNumber>25026</revolutionNumber>
+
+  <imageMode>VIEW</imageMode>
+
+  <availableBands>
+    <band gain="1">2</band>
+    <band gain="1">3</band>
+    <band gain="1">4</band>
+  </availableBands>
+
+  <orientationAngle>
+    <degree>8</degree>
+    <minute>30</minute>
+    <second>15</second>
+    <millisecond>645</millisecond>
+  </orientationAngle>
+
+  <sunIncidenceAngle>
+    <degree>48</degree>
+    <minute>16</minute>
+    <second>19</second>
+    <millisecond>966</millisecond>
+  </sunIncidenceAngle>
+
+  <viewing>
+    <begin>2008-07-30T11:50:40.228</begin>
+    <center>2008-07-30T11:50:48.671</center>
+    <end>2008-07-30T11:50:57.115</end>
+  </viewing>
+
+  <reception>
+    <begin>2008-07-30T11:50:40.234</begin>
+    <center>2008-07-30T11:50:48.678</center>
+    <end>2008-07-30T11:50:57.121</end>
+  </reception>
+
+  <image>
+    <receivingStation>Unknown location</receivingStation>
+    <processingStation>Cachoeira Paulista</processingStation>
+    <processingTime>2011-08-14T16:13:02.041618</processingTime>
+    <level>2</level>
+    <columns>6837</columns>
+    <lines>6401</lines>
+    <verticalPixelSize>20.000000</verticalPixelSize>
+    <horizontalPixelSize>20.000000</horizontalPixelSize>
+    <orbitDirection>Descending</orbitDirection>
+    <timeStamp>
+      <begin>2008-07-30T11:50:40.251895</begin>
+      <center>2008-07-30T11:50:48.672483</center>
+      <end>2008-07-30T11:50:57.094852</end>
+    </timeStamp>
+    <path>147</path>
+    <row>110</row>
+    <shiftFromNominal>0</shiftFromNominal>
+    <shiftFromNominalInSeconds>0</shiftFromNominalInSeconds>
+    <shiftFromNominalInPercent>0</shiftFromNominalInPercent>
+    <sunPosition>
+      <elevation>41.7278</elevation>
+      <sunAzimuth>55.2274</sunAzimuth>
+    </sunPosition>
+    <offNadirAngle>0</offNadirAngle>
+    <boresight>
+      <bX>0</bX>
+      <bY>0</bY>
+      <bZ>0</bZ>
+    </boresight>
+    <ephemerisMode>TLE</ephemerisMode>
+    <boundingBox>
+      <UL>
+        <line>8.000000</line>
+        <column>0.000000</column>
+        <latitude>-8.383639</latitude>
+        <longitude>-37.465665</longitude>
+        <northing>9072960</northing>
+        <easting>668940</easting>
+      </UL>
+      <UR>
+        <line>8.000000</line>
+        <column>5811.000000</column>
+        <latitude>-8.376861</latitude>
+        <longitude>-36.224544</longitude>
+        <northing>9072960</northing>
+        <easting>805681</easting>
+      </UR>
+      <LR>
+        <line>5820.000000</line>
+        <column>5811.000000</column>
+        <latitude>-9.533444</latitude>
+        <longitude>-36.215752</longitude>
+        <northing>8944940</northing>
+        <easting>805681</easting>
+      </LR>
+      <LL>
+        <line>5820.000000</line>
+        <column>0.000000</column>
+        <latitude>-9.541174</latitude>
+        <longitude>-37.460799</longitude>
+        <northing>8944940</northing>
+        <easting>668940</easting>
+      </LL>
+      <CT>
+        <line>2914.000000</line>
+        <column>2905.000000</column>
+        <latitude>-8.959311</latitude>
+        <longitude>-36.841675</longitude>
+        <northing>9008950</northing>
+        <easting>737310</easting>
+      </CT>
+    </boundingBox>
+    <imageData>
+      <UL>
+        <line>8.000000</line>
+        <column>0.000000</column>
+        <latitude>-8.382742</latitude>
+        <longitude>-37.240154</longitude>
+        <northing>9072955</northing>
+        <easting>693778</easting>
+      </UL>
+      <UR>
+        <line>8.000000</line>
+        <column>5811.000000</column>
+        <latitude>-8.532563</latitude>
+        <longitude>-36.223582</longitude>
+        <northing>9055726</northing>
+        <easting>805664</easting>
+      </UR>
+      <LR>
+        <line>5820.000000</line>
+        <column>5811.000000</column>
+        <latitude>-9.535087</latitude>
+        <longitude>-36.441842</longitude>
+        <northing>8944950</northing>
+        <easting>780841</easting>
+      </LR>
+      <LL>
+        <line>5820.000000</line>
+        <column>0.000000</column>
+        <latitude>-9.384814</latitude>
+        <longitude>-37.461483</longitude>
+        <northing>8962233</northing>
+        <easting>668941</easting>
+      </LL>
+      <CT>
+        <line>2914.000000</line>
+        <column>2905.000000</column>
+        <latitude>-8.959156</latitude>
+        <longitude>-36.841858</longitude>
+        <northing>9008967</northing>
+        <easting>737290</easting>
+      </CT>
+    </imageData>
+    <attitudes>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:38</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:39</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:40</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:41</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:42</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:43</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:44</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:45</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:46</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:47</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:48</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:49</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:50</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:51</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:52</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:53</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:54</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:55</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:56</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:57</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:58</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:50:59</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+      <attitude description="PACDB_AOCC">
+        <time>2008-07-30T11:51:00</time>
+        <roll>0.000847446</roll>
+        <pitch>-0.000195627</pitch>
+        <yaw>0.00115792</yaw>
+        <deltaRoll>-1.02296e-05</deltaRoll>
+        <deltaPitch>2.02897e-05</deltaPitch>
+        <deltaYaw>-1.86606e-05</deltaYaw>
+      </attitude>
+    </attitudes>
+    <ephemerides>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:38</time>
+        <x>5674389.682546</x>
+        <y>-4233051.707011</y>
+        <z>-1045708.579875</z>
+        <vx>-1819.984747</vx>
+        <vy>-649.801773</vy>
+        <vz>-7305.723892</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:39</time>
+        <x>5672566.567044</x>
+        <y>-4233699.078815</y>
+        <z>-1053013.733922</z>
+        <vx>-1826.226951</vx>
+        <vy>-644.948591</vy>
+        <vz>-7304.578310</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:40</time>
+        <x>5670737.210698</x>
+        <y>-4234341.596655</y>
+        <z>-1060317.738386</z>
+        <vx>-1832.466434</vx>
+        <vy>-640.093826</vy>
+        <vz>-7303.424760</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:41</time>
+        <x>5668901.616235</x>
+        <y>-4234979.258951</y>
+        <z>-1067620.585299</z>
+        <vx>-1838.703188</vx>
+        <vy>-635.237483</vy>
+        <vz>-7302.263243</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:42</time>
+        <x>5667059.786416</x>
+        <y>-4235612.064088</y>
+        <z>-1074922.266694</z>
+        <vx>-1844.937207</vx>
+        <vy>-630.379568</vy>
+        <vz>-7301.093760</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:43</time>
+        <x>5665211.723966</x>
+        <y>-4236240.010517</y>
+        <z>-1082222.774607</z>
+        <vx>-1851.168483</vx>
+        <vy>-625.520087</vy>
+        <vz>-7299.916313</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:44</time>
+        <x>5663357.431615</x>
+        <y>-4236863.096695</y>
+        <z>-1089522.101075</z>
+        <vx>-1857.397009</vx>
+        <vy>-620.659046</vy>
+        <vz>-7298.730904</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:45</time>
+        <x>5661496.912147</x>
+        <y>-4237481.321023</y>
+        <z>-1096820.238135</z>
+        <vx>-1863.622779</vx>
+        <vy>-615.796450</vy>
+        <vz>-7297.537533</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:46</time>
+        <x>5659630.168307</x>
+        <y>-4238094.681970</y>
+        <z>-1104117.177827</z>
+        <vx>-1869.845785</vx>
+        <vy>-610.932305</vy>
+        <vz>-7296.336203</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:47</time>
+        <x>5657757.202879</x>
+        <y>-4238703.177969</y>
+        <z>-1111412.912192</z>
+        <vx>-1876.066021</vx>
+        <vy>-606.066617</vy>
+        <vz>-7295.126913</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:48</time>
+        <x>5655878.018589</x>
+        <y>-4239306.807542</y>
+        <z>-1118707.433272</z>
+        <vx>-1882.283479</vx>
+        <vy>-601.199391</vy>
+        <vz>-7293.909667</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:49</time>
+        <x>5653992.618250</x>
+        <y>-4239905.569111</y>
+        <z>-1126000.733110</z>
+        <vx>-1888.498152</vx>
+        <vy>-596.330634</vy>
+        <vz>-7292.684465</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:50</time>
+        <x>5652101.004681</x>
+        <y>-4240499.461109</y>
+        <z>-1133292.803752</z>
+        <vx>-1894.710034</vx>
+        <vy>-591.460351</vy>
+        <vz>-7291.451309</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:51</time>
+        <x>5650203.180616</x>
+        <y>-4241088.482092</y>
+        <z>-1140583.637245</z>
+        <vx>-1900.919117</vx>
+        <vy>-586.588547</vy>
+        <vz>-7290.210200</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:52</time>
+        <x>5648299.148902</x>
+        <y>-4241672.630483</y>
+        <z>-1147873.225635</z>
+        <vx>-1907.125395</vx>
+        <vy>-581.715229</vy>
+        <vz>-7288.961140</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:53</time>
+        <x>5646388.912335</x>
+        <y>-4242251.904790</y>
+        <z>-1155161.560973</z>
+        <vx>-1913.328860</vx>
+        <vy>-576.840401</vy>
+        <vz>-7287.704130</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:54</time>
+        <x>5644472.473745</x>
+        <y>-4242826.303486</y>
+        <z>-1162448.635310</z>
+        <vx>-1919.529505</vx>
+        <vy>-571.964071</vy>
+        <vz>-7286.439171</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:55</time>
+        <x>5642549.835910</x>
+        <y>-4243395.825132</y>
+        <z>-1169734.440698</z>
+        <vx>-1925.727324</vx>
+        <vy>-567.086244</vy>
+        <vz>-7285.166266</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:56</time>
+        <x>5640621.001690</x>
+        <y>-4243960.468193</y>
+        <z>-1177018.969191</z>
+        <vx>-1931.922309</vx>
+        <vy>-562.206925</vy>
+        <vz>-7283.885415</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:57</time>
+        <x>5638685.973953</x>
+        <y>-4244520.231140</y>
+        <z>-1184302.212844</z>
+        <vx>-1938.114454</vx>
+        <vy>-557.326120</vy>
+        <vz>-7282.596621</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:58</time>
+        <x>5636744.755482</x>
+        <y>-4245075.112571</y>
+        <z>-1191584.163715</z>
+        <vx>-1944.303752</vx>
+        <vy>-552.443835</vy>
+        <vz>-7281.299884</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:50:59</time>
+        <x>5634797.349174</x>
+        <y>-4245625.110947</y>
+        <z>-1198864.813860</z>
+        <vx>-1950.490195</vx>
+        <vy>-547.560076</vy>
+        <vz>-7279.995206</vz>
+      </ephemeris>
+      <ephemeris description="TLE">
+        <time>2008-07-30T11:51:00</time>
+        <x>5632843.757856</x>
+        <y>-4246170.224837</y>
+        <z>-1206144.155342</z>
+        <vx>-1956.673776</vx>
+        <vy>-542.674848</vy>
+        <vz>-7278.682588</vz>
+      </ephemeris>
+    </ephemerides>
+    <interpolation>BC</interpolation>
+    <datumName>WGS84</datumName>
+    <semiMajorAxis>6378137.000000</semiMajorAxis>
+    <flattening>0.003353</flattening>
+    <xShiftToWGS84>0.000000</xShiftToWGS84>
+    <yShiftToWGS84>0.000000</yShiftToWGS84>
+    <zShiftToWGS84>0.000000</zShiftToWGS84>
+    <projectionName>UTM</projectionName>
+    <originLongitude>-39</originLongitude>
+    <originLatitude>0</originLatitude>
+    <scaleFactor>0.999600</scaleFactor>
+    <falseEasting>500000.000000</falseEasting>
+    <falseNorthing>10000000.000000</falseNorthing>
+    <loadedTle>/usr/local/etc/../var/technical_database/CBERS-2/2008/20080730105809431.od</loadedTle>
+    <loadedCalibration>/usr/local/etc/../var/technical_database/CBERS-2/CCD/20031024000000000.cal</loadedCalibration>
+    <loadedCpf>/usr/local/etc/../var/technical_database/CBERS-2/CCD/20000101000000000.cpf</loadedCpf>
+    <band2>/Level-2/CBERS2/2008_07/CBERS2_CCD_20080730.114744/147_110_0/2_BC_UTM_WGS84/CBERS_2_CCD1XS_20080730_147_110_L2_BAND2.tif</band2>
+  </image>
+
+</prdf>

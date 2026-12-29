@@ -1,0 +1,139 @@
+{
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+    "https://stac-extensions.github.io/projection/v1.0.0/schema.json",
+    "https://stac-extensions.github.io/view/v1.0.0/schema.json",
+    "https://stac-extensions.github.io/eo/v1.0.0/schema.json",
+    "https://stac-extensions.github.io/sat/v1.0.0/schema.json"
+  ],
+  "id": "CBERS_2B_CCD_20080630_331_114_L2",
+  "type": "Feature",
+  "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+      [
+        [
+          [
+            144.609178,
+            -12.929682
+          ],
+          [
+            145.628416,
+            -13.151396
+          ],
+          [
+            145.852794,
+            -12.150127
+          ],
+          [
+            144.837719,
+            -11.929048
+          ],
+          [
+            144.609178,
+            -12.929682
+          ]
+        ]
+      ]
+    ]
+  },
+  "bbox": [
+    144.606975,
+    -13.144066,
+    145.853724,
+    -11.934961
+  ],
+  "collection": "CBERS2B-CCD",
+  "properties": {
+    "datetime": "2008-06-30T00:45:55Z",
+    "platform": "cbers-2b",
+    "instruments": [
+      "CCD"
+    ],
+    "gsd": 20.0,
+    "view:sun_azimuth": 33.624,
+    "view:sun_elevation": 47.171,
+    "view:off_nadir": 1.0,
+    "proj:epsg": 32755,
+    "sat:platform_international_designator": "2007-042A",
+    "sat:orbit_state": "descending",
+    "cbers:data_type": "L2",
+    "cbers:path": 331,
+    "cbers:row": 114
+  },
+  "links": [
+    {
+      "rel": "self",
+      "href": "https://cbers-stac.s3.amazonaws.com/CBERS2B/CCD/331/114/CBERS_2B_CCD_20080630_331_114_L2.json"
+    },
+    {
+      "rel": "parent",
+      "href": "https://cbers-stac.s3.amazonaws.com/CBERS2B/CCD/331/114/catalog.json"
+    },
+    {
+      "rel": "collection",
+      "href": "https://cbers-stac.s3.amazonaws.com/CBERS2B/CCD/collection.json"
+    }
+  ],
+  "assets": {
+    "thumbnail": {
+      "href": "https://cbers-meta-pds.s3.amazonaws.com/CBERS2B/CCD/331/114/CBERS_2B_CCD_20080630_331_114_L2/CBERS_2B_CCD_20080630_331_114.png",
+      "type": "image/png"
+    },
+    "metadata": {
+      "href": "s3://cbers-pds/CBERS2B/CCD/331/114/CBERS_2B_CCD_20080630_331_114_L2/CBERS_2B_CCD1XS_20080630_331_114_L2_BAND2.xml",
+      "title": "INPE original metadata",
+      "type": "text/xml"
+    },
+    "B1": {
+      "href": "s3://cbers-pds/CBERS2B/CCD/331/114/CBERS_2B_CCD_20080630_331_114_L2/CBERS_2B_CCD2XS_20080630_331_114_L2_BAND1.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "eo:bands": [
+        {
+          "name": "B1",
+          "common_name": "blue"
+        }
+      ]
+    },
+    "B2": {
+      "href": "s3://cbers-pds/CBERS2B/CCD/331/114/CBERS_2B_CCD_20080630_331_114_L2/CBERS_2B_CCD1XS_20080630_331_114_L2_BAND2.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "eo:bands": [
+        {
+          "name": "B2",
+          "common_name": "green"
+        }
+      ]
+    },
+    "B3": {
+      "href": "s3://cbers-pds/CBERS2B/CCD/331/114/CBERS_2B_CCD_20080630_331_114_L2/CBERS_2B_CCD1XS_20080630_331_114_L2_BAND3.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "eo:bands": [
+        {
+          "name": "B3",
+          "common_name": "red"
+        }
+      ]
+    },
+    "B4": {
+      "href": "s3://cbers-pds/CBERS2B/CCD/331/114/CBERS_2B_CCD_20080630_331_114_L2/CBERS_2B_CCD1XS_20080630_331_114_L2_BAND4.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "eo:bands": [
+        {
+          "name": "B4",
+          "common_name": "nir"
+        }
+      ]
+    },
+    "B5": {
+      "href": "s3://cbers-pds/CBERS2B/CCD/331/114/CBERS_2B_CCD_20080630_331_114_L2/CBERS_2B_CCD2PAN_20080630_331_114_L2_BAND5.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "eo:bands": [
+        {
+          "name": "B5",
+          "common_name": "pan"
+        }
+      ]
+    }
+  }
+}

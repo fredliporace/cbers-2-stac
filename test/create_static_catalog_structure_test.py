@@ -45,6 +45,8 @@ def test_create(tmp_path):
         f"{prefix}/CBERS4/catalog.json",
         f"{prefix}/CBERS4A/catalog.json",
         f"{prefix}/AMAZONIA1/catalog.json",
+        f"{prefix}/CBERS2/catalog.json",
+        f"{prefix}/CBERS2B/catalog.json",
     ]
     catalog_files = []
     for c_file in catalog_files:
@@ -59,6 +61,8 @@ def test_create(tmp_path):
         f"{prefix}/CBERS4A/WFI/collection.json",
         f"{prefix}/CBERS4A/WPM/collection.json",
         f"{prefix}/AMAZONIA1/WFI/collection.json",
+        f"{prefix}/CBERS2/CCD/collection.json",
+        f"{prefix}/CBERS2B/CCD/collection.json",
     ]
     for c_file in collection_files:
         colv.validate_all(c_file)
