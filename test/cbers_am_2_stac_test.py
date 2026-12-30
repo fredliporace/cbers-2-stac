@@ -55,7 +55,11 @@ def test_epsg_from_utm_zone():
         ("-80.898654", "98.923922", "105", -48),
         ("-81.0", "-179.0", "-177", -1),
         ("-81.0", "179.0", "177", -60),
+        # INPE has no scenes north of 84N, these are not real
+        ("84.000001", "98.923922", "99", 47),
         ("84.5", "8.0", "9", 32),
+        ("84.5", "-99.5", "-99", 14),
+        ("89.9", "-179.0", "-177", 1),
     ],
 )
 def test_get_utm_zone(ct_lat, ct_lon, origin_longitude, zone):
@@ -70,6 +74,17 @@ def test_get_utm_zone(ct_lat, ct_lon, origin_longitude, zone):
         )
         == zone
     )
+
+
+@pytest.mark.parametrize("ct_lat, epsg", [("84.5", 32635), ("-80.5", 32735)])
+def test_build_stac_item_keys_outside_utm_limits(ct_lat, epsg):
+    """There is an item if the center is outside the limits, in both hemispheres"""
+    meta = get_keys_from_cbers_am(
+        "test/fixtures/CBERS_4_MUX_20170528_090_084_L2_BAND6.xml"
+    )
+    meta["ct_lat"] = ct_lat
+    smeta = build_stac_item_keys(meta, {"metadata": "m", "cog": "c", "stac": "s"})
+    assert smeta["properties"]["proj:epsg"] == epsg
 
 
 def test_candidate_xml_files():

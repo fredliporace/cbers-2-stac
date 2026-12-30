@@ -58,9 +58,10 @@ def get_utm_zone(cbers_am: Dict[str, Any]) -> int:
     try:
         zone = int(utm.from_latlon(latitude, float(cbers_am["ct_lon"]))[2])
     except utm.OutOfRangeError:
-        # The center is outside the UTM limits, e.g. south of 80S. INPE also
-        # distributes these scenes in UTM, in the zone of the origin longitude.
-        # The latitude 0 avoids the zone exceptions of Norway and Svalbard.
+        # The center is outside the UTM limits, south of 80S or north of 84N.
+        # INPE also distributes these scenes in UTM, in the zone of the origin
+        # longitude. The latitude 0 avoids the zone exceptions of Norway and
+        # Svalbard.
         zone = int(utm.latlon_to_zone_number(0, float(cbers_am["origin_longitude"])))
     return -zone if latitude < 0.0 else zone
 
