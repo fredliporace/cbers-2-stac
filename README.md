@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/fredliporace/cbers-2-stac/actions/workflows/ci.yml/badge.svg?branch=master)
 
-Create and keep up-to-date a [STAC](https://github.com/radiantearth/stac-spec) static catalog and API for [CBERS-4/4A](https://registry.opendata.aws/cbers/) and [Amazonia-1](https://registry.opendata.aws/amazonia/) images on AWS.
+Create and keep up-to-date a [STAC](https://github.com/radiantearth/stac-spec) static catalog and API for [CBERS-2/2B/4/4A](https://registry.opendata.aws/cbers/) and [Amazonia-1](https://registry.opendata.aws/amazonia/) images on AWS.
 
 # STAC version and extensions
 
@@ -145,6 +145,8 @@ $ aws s3 cp ./ s3://[REPLACE_WITH_STAC_BUCKET_NAME] --recursive
 
 Replace `cbers-stac-1-0-0` with the given stac bucket name. The collections initially do not contain the links to the children, this is updated when a new scene is inserted at any level.
 
+The recursive copy also replaces the existing collections with empty ones, without the links to the children. To add a mission to a populated bucket copy only the root `catalog.json` and the directory of the new mission.
+
 ## Creating the OpenSearch index
 
 If ```STACK_ENABLE_API``` is set in the configuration you should now create the OpenSearch index. This needs to be executed only once, right after the first deploy that enables the API. The index is created by the lambda ```create_elastic_index_lambda```, which may be executed from the AWS console or awscli. The function requires no parameters.
@@ -194,6 +196,16 @@ To index all Amazonia-1 WFI scenes:
     "prefix": "AMAZONIA1/WFI/"
 }
 ```
+
+To index all CBERS-2B CCD scenes with path 331:
+```json
+{
+    "bucket": "brazil-eosats",
+    "prefix": "CBERS2B/CCD/331/"
+}
+```
+
+An item for a CBERS-2/2B CCD scene is created only if its five bands and the XML are in the scene directory.
 
 The indexed documents are immediately available through the STAC API. The static catalogs are updated every 30 minutes. To update the static catalogs before that you may execute the ```generate_catalog_levels_to_be_updated_lambda``` lambda.
 

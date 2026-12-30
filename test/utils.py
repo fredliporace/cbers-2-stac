@@ -5,6 +5,39 @@ import sys
 
 from retry import retry
 
+# TIF files of CBERS-2/2B CCD scenes, the key is the scene id
+CCD_TIF_FILES = {
+    # Red from CCD1XS
+    "CBERS_2B_CCD_20080630_331_114_L2": [
+        "CBERS_2B_CCD2XS_20080630_331_114_L2_BAND1.tif",
+        "CBERS_2B_CCD1XS_20080630_331_114_L2_BAND2.tif",
+        "CBERS_2B_CCD1XS_20080630_331_114_L2_BAND3.tif",
+        "CBERS_2B_CCD1XS_20080630_331_114_L2_BAND4.tif",
+        "CBERS_2B_CCD2PAN_20080630_331_114_L2_BAND5.tif",
+    ],
+    # Red from CCD2XS
+    "CBERS_2_CCD_20080730_147_110_L2": [
+        "CBERS_2_CCD2XS_20080730_147_110_L2_BAND1.tif",
+        "CBERS_2_CCD1XS_20080730_147_110_L2_BAND2.tif",
+        "CBERS_2_CCD2XS_20080730_147_110_L2_BAND3.tif",
+        "CBERS_2_CCD1XS_20080730_147_110_L2_BAND4.tif",
+        "CBERS_2_CCD2PAN_20080730_147_110_L2_BAND5.tif",
+    ],
+    # No blue
+    "CBERS_2B_CCD_20100310_167_113_L2": [
+        "CBERS_2B_CCD1XS_20100310_167_113_L2_BAND2.tif",
+        "CBERS_2B_CCD1XS_20100310_167_113_L2_BAND3.tif",
+        "CBERS_2B_CCD1XS_20100310_167_113_L2_BAND4.tif",
+        "CBERS_2B_CCD2PAN_20100310_167_113_L2_BAND5.tif",
+    ],
+    # No blue or pan
+    "CBERS_2_CCD_20090107_162_095_L2": [
+        "CBERS_2_CCD1XS_20090107_162_095_L2_BAND2.tif",
+        "CBERS_2_CCD1XS_20090107_162_095_L2_BAND3.tif",
+        "CBERS_2_CCD1XS_20090107_162_095_L2_BAND4.tif",
+    ],
+}
+
 
 def is_circleci() -> bool:
     """True if executing under circleci"""

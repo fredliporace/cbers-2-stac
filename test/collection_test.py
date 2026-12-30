@@ -32,6 +32,28 @@ def test_collection_json_schema(tmp_path):
             json.dump(col_dict, out_filename, indent=2)
         jsv.validate_all(collection_filename)
 
+    # Checks all CBERS-2 and CBERS-2B collections
+    for mission, interval in {
+        "2": ["2003-10-21T00:00:00Z", "2009-01-07T23:59:59Z"],
+        "2B": ["2007-09-19T00:00:00Z", "2010-03-10T23:59:59Z"],
+    }.items():
+        col_dict = base_stac_catalog("cbers-stac", "CBERS", mission, "CCD")
+        assert col_dict["id"] == f"CBERS{mission}-CCD"
+        assert col_dict["extent"]["temporal"]["interval"] == [interval]
+        assert list(col_dict["item_assets"]) == [
+            "thumbnail",
+            "metadata",
+            "B1",
+            "B2",
+            "B3",
+            "B4",
+            "B5",
+        ]
+        collection_filename = f"{str(tmp_path)}/CBERS{mission}_CCD_collection.json"
+        with open(collection_filename, "w", encoding="utf-8") as out_filename:
+            json.dump(col_dict, out_filename, indent=2)
+        jsv.validate_all(collection_filename)
+
     # Checks all CBERS-4 collections
     collections = ["MUX", "AWFI", "PAN5M", "PAN10M"]
     for collection in collections:

@@ -57,7 +57,7 @@ def get_resource(service: ResourceServiceName) -> Any:
     return RESOURCE[service]
 
 
-ROOT_DESCRIPTION = "Catalogs of AMAZONIA and CBERS 4/4A missions' imagery on AWS"
+ROOT_DESCRIPTION = "Catalogs of AMAZONIA and CBERS 2/2B/4/4A missions' imagery on AWS"
 ROOT_TITLE = "CBERS/AMAZONIA on AWS"
 
 # Collections are currently hard-coded here, this is not
@@ -71,6 +71,8 @@ COLLECTIONS = {
     "CBERS4A-WFI": "CBERS4A/WFI/collection.json",
     "CBERS4A-WPM": "CBERS4A/WPM/collection.json",
     "AMAZONIA1-WFI": "AMAZONIA1/WFI/collection.json",
+    "CBERS2-CCD": "CBERS2/CCD/collection.json",
+    "CBERS2B-CCD": "CBERS2B/CCD/collection.json",
 }
 
 STAC_VERSION = "1.0.0"
@@ -101,6 +103,39 @@ COG_TYPE = "image/tiff; application=geotiff; profile=cloud-optimized"
 #     instruments: List[str]
 #     band: Dict[str, Dict[str, str]]
 
+
+# CBERS-2 and CBERS-2B carry the same camera and are no longer in operation
+CBERS2_COMMON: Dict[str, Any] = {
+    "quicklook": {"extension": "png", "type": "png"},
+    "instruments": ["CCD"],
+    "band": {
+        "B1": {"common_name": "blue"},
+        "B2": {"common_name": "green"},
+        "B3": {"common_name": "red"},
+        "B4": {"common_name": "nir"},
+        "B5": {"common_name": "pan"},
+    },
+    "CCD": {"meta_band": 2},
+    "providers": [
+        {
+            "name": "Instituto Nacional de Pesquisas Espaciais, INPE",
+            "roles": ["producer"],
+            "url": "http://www.cbers.inpe.br",
+        },
+        {
+            "name": "scitekno",
+            "roles": ["processor"],
+            "description": "Convert INPE's original TIFF to COG "
+            "and copy to Amazon Web Services",
+            "url": "https://scitekno.com.br",
+        },
+        {
+            "name": "Amazon Web Services",
+            "roles": ["host"],
+            "url": "https://registry.opendata.aws/cbers/",
+        },
+    ],
+}
 
 # CBERS_MISSIONS: Dict[str, Mission] = {
 CBERS_AM_MISSIONS: Dict[str, Any] = {
@@ -229,6 +264,17 @@ CBERS_AM_MISSIONS: Dict[str, Any] = {
             },
         ],
     },
+    # The interval goes from the launch to the last scene in INPE's catalog
+    "CBERS-2": {
+        "interval": [["2003-10-21T00:00:00Z", "2009-01-07T23:59:59Z"]],
+        "international_designator": "2003-049A",
+        **CBERS2_COMMON,
+    },
+    "CBERS-2B": {
+        "interval": [["2007-09-19T00:00:00Z", "2010-03-10T23:59:59Z"]],
+        "international_designator": "2007-042A",
+        **CBERS2_COMMON,
+    },
 }
 
 # Ugh...using this while there are accesses as both CBERS-4s
@@ -240,6 +286,8 @@ CBERS_AM_MISSIONS: Dict[str, Any] = {
 CBERS_AM_MISSIONS["CBERS4"] = CBERS_AM_MISSIONS["CBERS-4"]
 CBERS_AM_MISSIONS["CBERS4A"] = CBERS_AM_MISSIONS["CBERS-4A"]
 CBERS_AM_MISSIONS["AMAZONIA1"] = CBERS_AM_MISSIONS["AMAZONIA-1"]
+CBERS_AM_MISSIONS["CBERS2"] = CBERS_AM_MISSIONS["CBERS-2"]
+CBERS_AM_MISSIONS["CBERS2B"] = CBERS_AM_MISSIONS["CBERS-2B"]
 
 BASE_COLLECTION = OrderedDict(
     {
@@ -263,6 +311,18 @@ BASE_COLLECTION = OrderedDict(
         "item_assets": None,
     }
 )
+
+CBERS2_CCD_ITEM_ASSETS = {
+    "thumbnail": {"title": "Thumbnail", "type": "image/png"},
+    "metadata": {"title": "INPE original metadata", "type": "text/xml"},
+    **{
+        band_id: {
+            "type": COG_TYPE,
+            "eo:bands": [{"name": band_id, "common_name": band["common_name"]}],
+        }
+        for band_id, band in CBERS2_COMMON["band"].items()
+    },
+}
 
 BASE_CAMERA = {
     "CBERS4": {
@@ -484,6 +544,28 @@ BASE_CAMERA = {
             },
         },
     },
+    "CBERS2": {
+        "CCD": {
+            "summaries": {
+                "gsd": [20.0],
+                "sat:platform_international_designator": [
+                    CBERS_AM_MISSIONS["CBERS-2"]["international_designator"]
+                ],
+            },
+            "item_assets": CBERS2_CCD_ITEM_ASSETS,
+        },
+    },
+    "CBERS2B": {
+        "CCD": {
+            "summaries": {
+                "gsd": [20.0],
+                "sat:platform_international_designator": [
+                    CBERS_AM_MISSIONS["CBERS-2B"]["international_designator"]
+                ],
+            },
+            "item_assets": CBERS2_CCD_ITEM_ASSETS,
+        },
+    },
 }
 
 
@@ -604,7 +686,7 @@ def get_api_stac_root(
         doc["links"].append(
             {
                 "rel": "child",
-                "title": "Amazonia, CBERS 4/4A on AWS static catalog",
+                "title": "Amazonia, CBERS 2/2B/4/4A on AWS static catalog",
                 "href": build_absolute_prefix(bucket=static_bucket)  # type: ignore
                 + "catalog.json",
             }

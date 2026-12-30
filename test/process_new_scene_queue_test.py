@@ -2,7 +2,7 @@
 
 import json
 import pathlib
-from test.utils import check_queue_size
+from test.utils import CCD_TIF_FILES, check_queue_size
 
 import pytest
 
@@ -120,6 +120,22 @@ def test_get_s3_keys():
         "CBERS_4A_MUX_20210416_219_125_L4_BAND6.xml"
     )
     assert s3_keys["quicklook_keys"]["camera"] == "MUX"
+
+    # CBERS2B case, the channel is only in the names of the files
+    s3_keys = get_s3_keys(
+        "CBERS2B/CCD/331/114/"
+        "CBERS_2B_CCD_20080630_331_114_L2/"
+        "CBERS_2B_CCD_20080630_331_114.png"
+    )
+    assert (
+        s3_keys["stac"] == "CBERS2B/CCD/331/114/CBERS_2B_CCD_20080630_331_114_L2.json"
+    )
+    assert (
+        s3_keys["inpe_metadata"]
+        == "CBERS2B/CCD/331/114/CBERS_2B_CCD_20080630_331_114_L2/"
+        "CBERS_2B_CCD_20080630_331_114_L2_BAND2.xml"
+    )
+    assert s3_keys["quicklook_keys"]["camera"] == "CCD"
 
     # Amazonia1 case
     s3_keys = get_s3_keys(
@@ -359,3 +375,114 @@ def test_process_trigger(s3_buckets, sqs_queues, sns_topic, dynamodb_table):
         == "AMAZONIA1/WFI/035/017/AMAZONIA_1_WFI_20210317_035_017_L4/"
         "AMAZONIA_1_WFI_20210317_035_017.png"
     )
+
+
+def upload_ccd_scene(s3_client, scene_id: str, skip: tuple = ()) -> str:
+    """
+    Upload a CBERS-2/2B CCD scene to the cog bucket. The TIFs and the quicklook
+    are empty, only their names are used.
+
+    skip: files with these suffixes are not uploaded
+    Return the quicklook key
+    """
+    _, mission, _, date, path, row, _ = scene_id.split("_")
+    folder = f"CBERS{mission}/CCD/{path}/{row}/{scene_id}"
+    xml = f"CBERS_{mission}_CCD1XS_{date}_{path}_{row}_L2_BAND2.xml"
+    quicklook = f"CBERS_{mission}_CCD_{date}_{path}_{row}.png"
+    contents = {name: b"" for name in CCD_TIF_FILES[scene_id] + [quicklook]}
+    contents[xml] = pathlib.Path(f"test/fixtures/{xml}").read_bytes()
+    for name, body in contents.items():
+        if not name.endswith(tuple(skip)):
+            s3_client.put_object(Bucket="cog", Key=f"{folder}/{name}", Body=body)
+    return f"{folder}/{quicklook}"
+
+
+@pytest.mark.parametrize(
+    "scene_id, stac_key",
+    [
+        (
+            "CBERS_2B_CCD_20080630_331_114_L2",
+            "CBERS2B/CCD/331/114/CBERS_2B_CCD_20080630_331_114_L2.json",
+        ),
+        (
+            "CBERS_2_CCD_20080730_147_110_L2",
+            "CBERS2/CCD/147/110/CBERS_2_CCD_20080730_147_110_L2.json",
+        ),
+    ],
+)
+@pytest.mark.s3_buckets_args(["cog", "stac"])
+@pytest.mark.sqs_queues_args(["catup_queue"])
+@pytest.mark.dynamodb_table_args({**(DBTable.schema())})
+def test_process_message_ccd(
+    s3_buckets, sqs_queues, sns_topic, dynamodb_table, scene_id, stac_key
+):  # pylint: disable=too-many-arguments, too-many-positional-arguments
+    """
+    CBERS-2/2B CCD scenes, all the files of the item must exist
+    """
+    s3_client, _ = s3_buckets
+    process_message(
+        msg={"key": upload_ccd_scene(s3_client, scene_id)},
+        buckets={"cog": "cog", "stac": "stac", "metadata": "cog"},
+        sns_target_arn=sns_topic[1]["TopicArn"],
+        catalog_update_queue=sqs_queues[0].url,
+        catalog_update_table=DBTable.schema()["TableName"],
+    )
+    assert [item["stacitem"] for item in dynamodb_table.scan()["Items"]] == [stac_key]
+    item = json.loads(
+        s3_client.get_object(Bucket="stac", Key=stac_key)["Body"].read().decode("utf-8")
+    )
+    assert item["id"] == scene_id
+    assert list(item["assets"]) == [
+        "thumbnail",
+        "metadata",
+        "B1",
+        "B2",
+        "B3",
+        "B4",
+        "B5",
+    ]
+    in_item = {
+        asset["href"]
+        .replace("s3://cog/", "")
+        .replace("https://cog.s3.amazonaws.com/", "")
+        for asset in item["assets"].values()
+    }
+    in_bucket = {
+        obj["Key"] for obj in s3_client.list_objects_v2(Bucket="cog")["Contents"]
+    }
+    assert in_item == in_bucket
+
+
+@pytest.mark.parametrize(
+    "skip, error",
+    [
+        (("_BAND1.tif",), "Missing CBERS-2B CCD bands"),
+        (("_BAND1.tif", "_BAND5.tif"), "Missing CBERS-2B CCD bands"),
+        (("_BAND2.tif",), "Missing CBERS-2B CCD bands"),
+        (("_BAND3.tif",), "Missing CBERS-2B CCD bands"),
+        (("_BAND4.tif",), "Missing CBERS-2B CCD bands"),
+        (("_BAND5.tif",), "Missing CBERS-2B CCD bands"),
+        (("_BAND2.xml",), "Can't find metadata"),
+    ],
+)
+@pytest.mark.s3_buckets_args(["cog", "stac"])
+@pytest.mark.sqs_queues_args(["catup_queue"])
+@pytest.mark.dynamodb_table_args({**(DBTable.schema())})
+def test_process_message_ccd_incomplete(
+    s3_buckets, sqs_queues, sns_topic, dynamodb_table, skip, error
+):  # pylint: disable=too-many-arguments, too-many-positional-arguments
+    """
+    There is no item for a CBERS-2/2B CCD scene with a missing file
+    """
+    s3_client, _ = s3_buckets
+    key = upload_ccd_scene(s3_client, "CBERS_2B_CCD_20080630_331_114_L2", skip)
+    with pytest.raises(AssertionError, match=error):
+        process_message(
+            msg={"key": key},
+            buckets={"cog": "cog", "stac": "stac", "metadata": "cog"},
+            sns_target_arn=sns_topic[1]["TopicArn"],
+            catalog_update_queue=sqs_queues[0].url,
+            catalog_update_table=DBTable.schema()["TableName"],
+        )
+    assert "Contents" not in s3_client.list_objects_v2(Bucket="stac")
+    assert not dynamodb_table.scan()["Items"]

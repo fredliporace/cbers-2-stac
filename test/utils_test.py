@@ -24,16 +24,20 @@ def test_get_collection_from_satmission():
     cols = get_collections_for_satmission(satellite="CBERS", mission="4A")
     assert set(cols) == set(["MUX", "WFI", "WPM"])
 
+    for mission in ["2", "2B"]:
+        cols = get_collections_for_satmission(satellite="CBERS", mission=mission)
+        assert set(cols) == set(["CCD"])
+
 
 def test_get_satmissions():
     """
     test_get_satmissions
     """
     smi = get_satmissions(use_hyphen=False)
-    assert set(smi) == set(["AMAZONIA1", "CBERS4", "CBERS4A"])
+    assert set(smi) == set(["AMAZONIA1", "CBERS2", "CBERS2B", "CBERS4", "CBERS4A"])
 
     smi = get_satmissions(use_hyphen=True)
-    assert set(smi) == set(["AMAZONIA-1", "CBERS-4", "CBERS-4A"])
+    assert set(smi) == set(["AMAZONIA-1", "CBERS-2", "CBERS-2B", "CBERS-4", "CBERS-4A"])
 
 
 def test_build_collection_name():
@@ -50,13 +54,16 @@ def test_collection_utils():
     """test_collection_utils"""
 
     collections = get_collection_ids()
-    assert len(collections) == 8
+    assert len(collections) == 10
 
     mux_prefix = get_collection_s3_key("CBERS4-MUX")
     assert mux_prefix == "CBERS4/MUX/collection.json"
 
     am1_wfi_prefix = get_collection_s3_key("AMAZONIA1-WFI")
     assert am1_wfi_prefix == "AMAZONIA1/WFI/collection.json"
+
+    cb2b_ccd_prefix = get_collection_s3_key("CBERS2B-CCD")
+    assert cb2b_ccd_prefix == "CBERS2B/CCD/collection.json"
 
 
 def test_get_api_stac_root():

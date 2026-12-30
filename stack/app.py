@@ -114,11 +114,11 @@ class CBERS2STACStack(Stack):
             cw_actions.SnsAction(self.topics_["alarm_topic"])
         )
 
-        # The new_scenes_queue subscribe to CBERS 4/4A quicklooks notifications. The
+        # The new_scenes_queue subscribe to CBERS quicklooks notifications. The
         # STAC items are generated from the original INPE metadata file as
         # soon as the quicklooks are created in the PDS bucket
         # This code fragment creates the queue, the associated dlq and
-        # subscribe to CBERS 4/4A quicklook notification topics
+        # subscribe to CBERS quicklook notification topics
         self.create_queue(
             id="process_new_scenes_queue_dlq",
             retention_period=Duration.seconds(1209600),
@@ -173,7 +173,7 @@ class CBERS2STACStack(Stack):
         # ).add_subscription(
         #     sns_subscriptions.SqsSubscription(self.queues_["new_scenes_queue"])
         # )
-        # Subscription for CB4 (all cameras), CB4A (all cameras) and Amazonia1
+        # Subscription for CB2/2B, CB4 (all cameras), CB4A (all cameras) and Amazonia1
         # These are from the INPE catalog that creates quicklooks as .png
         for topic_arn in settings.topics:
             sns.Topic.from_topic_arn(
