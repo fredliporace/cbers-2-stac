@@ -170,6 +170,11 @@ def test_build_ccd_stac_item_keys():
             "CBERS_2_CCD_20080730_147_110_L2",
             "CBERS_2_CCD1XS_20080730_147_110_L2_BAND2.xml",
         ),
+        # Center south of 80S
+        (
+            "CBERS_2B_CCD_20090109_300_197_L2",
+            "CBERS_2B_CCD1XS_20090109_300_197_L2_BAND2.xml",
+        ),
     ],
 )
 def test_convert_inpe_to_stac(tmp_path, scene_id, xml):

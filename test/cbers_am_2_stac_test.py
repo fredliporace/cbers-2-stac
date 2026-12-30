@@ -13,6 +13,7 @@ from cbers2stac.layers.common.cbers_2_stac import (
     convert_inpe_to_stac,
     epsg_from_utm_zone,
     get_keys_from_cbers_am,
+    get_utm_zone,
 )
 
 
@@ -33,6 +34,42 @@ def test_epsg_from_utm_zone():
     """test_epsg_from_utm_zone"""
     assert epsg_from_utm_zone(-23) == 32723
     assert epsg_from_utm_zone(23) == 32623
+
+
+@pytest.mark.parametrize(
+    "ct_lat, ct_lon, origin_longitude, zone",
+    [
+        # The zone is from the center, the origin longitude is not used
+        ("-23.5", "-46.6", "99", -23),
+        ("23.5", "-46.6", "99", 23),
+        # Zone exceptions of Norway and Svalbard
+        ("60.0", "4.0", "3", 32),
+        ("78.0", "8.0", "9", 31),
+        # UTM limits
+        ("-80.0", "98.923922", "-45", -47),
+        ("84.0", "98.923922", "-45", 47),
+        # Outside the UTM limits, the zone is from the origin longitude. The first
+        # two are INPE scenes, with the zones of their TIF files.
+        ("-80.898654", "98.923922", "99", -47),
+        ("-80.002557", "112.099283", "111", -49),
+        ("-80.898654", "98.923922", "105", -48),
+        ("-81.0", "-179.0", "-177", -1),
+        ("-81.0", "179.0", "177", -60),
+        ("84.5", "8.0", "9", 32),
+    ],
+)
+def test_get_utm_zone(ct_lat, ct_lon, origin_longitude, zone):
+    """The origin longitude is used only if the center is outside the limits"""
+    assert (
+        get_utm_zone(
+            {
+                "ct_lat": ct_lat,
+                "ct_lon": ct_lon,
+                "origin_longitude": origin_longitude,
+            }
+        )
+        == zone
+    )
 
 
 def test_candidate_xml_files():
