@@ -427,6 +427,11 @@ def upload_ccd_scene(s3_client, scene_id: str, skip: tuple = ()) -> str:
             "CBERS_2_CCD_20080730_147_110_L2",
             "CBERS2/CCD/147/110/CBERS_2_CCD_20080730_147_110_L2.json",
         ),
+        # Center south of 80S
+        (
+            "CBERS_2B_CCD_20090109_300_197_L2",
+            "CBERS2B/CCD/300/197/CBERS_2B_CCD_20090109_300_197_L2.json",
+        ),
     ],
 )
 @pytest.mark.s3_buckets_args(["cog", "stac"])

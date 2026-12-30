@@ -47,6 +47,25 @@ def epsg_from_utm_zone(zone):
     return epsg
 
 
+def get_utm_zone(cbers_am: Dict[str, Any]) -> int:
+    """
+    Return the UTM zone of a scene, positive values for North.
+
+    Input:
+    cbers_am(dict): CBERS_AM metadata
+    """
+    latitude = float(cbers_am["ct_lat"])
+    try:
+        zone = int(utm.from_latlon(latitude, float(cbers_am["ct_lon"]))[2])
+    except utm.OutOfRangeError:
+        # The center is outside the UTM limits, south of 80S or north of 84N.
+        # INPE also distributes these scenes in UTM, in the zone of the origin
+        # longitude. The latitude 0 avoids the zone exceptions of Norway and
+        # Svalbard.
+        zone = int(utm.latlon_to_zone_number(0, float(cbers_am["origin_longitude"])))
+    return -zone if latitude < 0.0 else zone
+
+
 @typing.no_type_check
 def get_keys_from_cbers_am(  # pylint: disable=too-many-statements,too-many-locals
     cb_am_metadata: str,
@@ -477,12 +496,9 @@ def build_stac_item_keys(cbers_am, buckets, tif_files=None):
     assert cbers_am["projection_name"] == "UTM", (
         "Unsupported projection " + cbers_am["projection_name"]
     )
-    utm_zone = int(
-        utm.from_latlon(float(cbers_am["ct_lat"]), float(cbers_am["ct_lon"]))[2]
+    stac_item["properties"]["proj:epsg"] = int(
+        epsg_from_utm_zone(get_utm_zone(cbers_am))
     )
-    if float(cbers_am["ct_lat"]) < 0.0:
-        utm_zone *= -1
-    stac_item["properties"]["proj:epsg"] = int(epsg_from_utm_zone(utm_zone))
 
     # SATELLITE extension
     stac_item["properties"]["sat:platform_international_designator"] = (

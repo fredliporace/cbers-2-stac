@@ -112,6 +112,8 @@ def test_build_hrc_stac_item_keys():
         "CBERS_2B_HRC_20071127_212_D_056_5_L2",
         # South hemisphere, looking sideways
         "CBERS_2B_HRC_20090215_177_E_120_4_L2",
+        # Center south of 80S
+        "CBERS_2B_HRC_20081228_305_C_196_4_L2",
     ],
 )
 def test_convert_inpe_to_stac(tmp_path, scene_id):
