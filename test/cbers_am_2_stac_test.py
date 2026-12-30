@@ -5,6 +5,7 @@ import re
 from test.stac_validator import STACValidator
 
 import pytest
+import utm
 from jsonschema.exceptions import ValidationError
 
 from cbers2stac.layers.common.cbers_2_stac import (
@@ -13,6 +14,7 @@ from cbers2stac.layers.common.cbers_2_stac import (
     convert_inpe_to_stac,
     epsg_from_utm_zone,
     get_keys_from_cbers_am,
+    get_utm_zone,
 )
 
 
@@ -33,6 +35,38 @@ def test_epsg_from_utm_zone():
     """test_epsg_from_utm_zone"""
     assert epsg_from_utm_zone(-23) == 32723
     assert epsg_from_utm_zone(23) == 32623
+
+
+def test_get_utm_zone_svalbard_scene():
+    """A scene near Svalbard uses zone 32, not the exception zone 31."""
+    # CBERS_4_PAN10M_20260726_137_018_L2 is centered at 72.05N, 8.93E.
+    # Its TIF is EPSG:32632. from_latlon applies the Svalbard exception.
+    assert utm.from_latlon(72.05, 8.93)[2] == 31
+    assert get_utm_zone(72.05, 8.93) == 32
+    assert epsg_from_utm_zone(get_utm_zone(72.05, 8.93)) == 32632
+
+
+def test_get_utm_zone_outside_exceptions_matches_from_latlon():
+    """Scenes outside the Norway and Svalbard bands keep the same zone."""
+    samples = [
+        (0.0, 0.0),
+        (-15.8, -47.9),
+        (14.3, 24.1),
+        (-17.5, -52.7),
+        (55.0, 4.0),
+        (56.0, 2.9),
+        (56.0, 12.0),
+        (64.0, 4.0),
+        (71.9, 8.93),
+        (72.0, 42.0),
+        (80.0, 50.0),
+        (-80.0, 10.0),
+        (84.0, 50.0),
+    ]
+    for latitude, longitude in samples:
+        assert (
+            get_utm_zone(latitude, longitude) == utm.from_latlon(latitude, longitude)[2]
+        )
 
 
 def test_candidate_xml_files():
