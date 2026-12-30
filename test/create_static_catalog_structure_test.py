@@ -63,6 +63,7 @@ def test_create(tmp_path):
         f"{prefix}/AMAZONIA1/WFI/collection.json",
         f"{prefix}/CBERS2/CCD/collection.json",
         f"{prefix}/CBERS2B/CCD/collection.json",
+        f"{prefix}/CBERS2B/HRC/collection.json",
     ]
     for c_file in collection_files:
         colv.validate_all(c_file)

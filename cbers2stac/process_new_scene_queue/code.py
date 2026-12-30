@@ -197,6 +197,7 @@ def process_message(
         "WPM",
         "WFI",
         "CCD",
+        "HRC",
     ), (
         "Unrecognized key: " + metadata_keys["quicklook_keys"]["camera"]
     )
@@ -224,10 +225,11 @@ def process_message(
         except ClientError:
             pass
     assert found, f"Can't find metadata for {metadata_keys['inpe_metadata']}"
-    # Only the listing tells if the red band of the CCD is from CCD1XS or CCD2XS.
-    # For the other cameras the TIF names are built from the metadata.
+    # The items of CBERS-2/2B are created only if all the files exist. Also, only
+    # the listing tells if the red band of the CCD is from CCD1XS or CCD2XS.
+    # For the other missions the TIF names are built from the metadata.
     tif_files = None
-    if metadata_keys["quicklook_keys"]["camera"] == "CCD":
+    if metadata_keys["quicklook_keys"]["camera"] in ("CCD", "HRC"):
         tif_files = list_tif_files(
             bucket=buckets["cog"],
             folder="/".join(metadata_keys["inpe_metadata"].split("/")[0:-1]),

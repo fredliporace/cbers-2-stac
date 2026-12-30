@@ -145,7 +145,7 @@ $ aws s3 cp ./ s3://[REPLACE_WITH_STAC_BUCKET_NAME] --recursive
 
 Replace `cbers-stac-1-0-0` with the given stac bucket name. The collections initially do not contain the links to the children, this is updated when a new scene is inserted at any level.
 
-The recursive copy also replaces the existing collections with empty ones, without the links to the children. To add a mission to a populated bucket copy only the root `catalog.json` and the directory of the new mission.
+The recursive copy also replaces the existing collections with empty ones, without the links to the children. To add a mission to a populated bucket copy only the root `catalog.json` and the directory of the new mission. To add a camera to an existing mission copy only the `catalog.json` of the mission and the directory of the new camera.
 
 ## Creating the OpenSearch index
 
@@ -205,7 +205,17 @@ To index all CBERS-2B CCD scenes with path 331:
 }
 ```
 
-An item for a CBERS-2/2B CCD scene is created only if its five bands and the XML are in the scene directory.
+To index all CBERS-2B HRC scenes with path 177 and row 120:
+```json
+{
+    "bucket": "brazil-eosats",
+    "prefix": "CBERS2B/HRC/177/120/"
+}
+```
+
+An item for a CBERS-2/2B scene is created only if all its bands, five for CCD and one for HRC, and the XML are in the scene directory.
+
+The HRC divides each path and row into sub-scenes, identified by a letter (A to E) and a digit (1 to 5). They are part of the scene directory and of the item id, but there is no catalog level for them. For instance, the files of sub-scene `E`, `4` of path 177 and row 120 are in `CBERS2B/HRC/177/120/CBERS_2B_HRC_20090215_177_E_120_4_L2/`.
 
 The indexed documents are immediately available through the STAC API. The static catalogs are updated every 30 minutes. To update the static catalogs before that you may execute the ```generate_catalog_levels_to_be_updated_lambda``` lambda.
 

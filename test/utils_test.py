@@ -6,6 +6,7 @@ from test.stac_validator import STACValidator
 from cbers2stac.layers.common.utils import (
     build_collection_name,
     get_api_stac_root,
+    get_camera_bands,
     get_collection_ids,
     get_collection_s3_key,
     get_collections_for_satmission,
@@ -24,9 +25,30 @@ def test_get_collection_from_satmission():
     cols = get_collections_for_satmission(satellite="CBERS", mission="4A")
     assert set(cols) == set(["MUX", "WFI", "WPM"])
 
-    for mission in ["2", "2B"]:
-        cols = get_collections_for_satmission(satellite="CBERS", mission=mission)
-        assert set(cols) == set(["CCD"])
+    cols = get_collections_for_satmission(satellite="CBERS", mission="2")
+    assert set(cols) == set(["CCD"])
+
+    cols = get_collections_for_satmission(satellite="CBERS", mission="2B")
+    assert set(cols) == set(["CCD", "HRC"])
+
+
+def test_get_camera_bands():
+    """The bands of the mission, unless the camera has its own"""
+
+    assert get_camera_bands("CBERS-2B", "HRC") == {"B1": {"common_name": "pan"}}
+    for sat_number in ["CBERS-2", "CBERS-2B"]:
+        bands = get_camera_bands(sat_number, "CCD")
+        assert [band["common_name"] for band in bands.values()] == [
+            "blue",
+            "green",
+            "red",
+            "nir",
+            "pan",
+        ]
+    assert get_camera_bands("CBERS-4A", "WPM")["B1"] == {
+        "common_name": "blue",
+        "gsd": 8.0,
+    }
 
 
 def test_get_satmissions():
@@ -54,7 +76,7 @@ def test_collection_utils():
     """test_collection_utils"""
 
     collections = get_collection_ids()
-    assert len(collections) == 10
+    assert len(collections) == 11
 
     mux_prefix = get_collection_s3_key("CBERS4-MUX")
     assert mux_prefix == "CBERS4/MUX/collection.json"
@@ -64,6 +86,9 @@ def test_collection_utils():
 
     cb2b_ccd_prefix = get_collection_s3_key("CBERS2B-CCD")
     assert cb2b_ccd_prefix == "CBERS2B/CCD/collection.json"
+
+    cb2b_hrc_prefix = get_collection_s3_key("CBERS2B-HRC")
+    assert cb2b_hrc_prefix == "CBERS2B/HRC/collection.json"
 
 
 def test_get_api_stac_root():

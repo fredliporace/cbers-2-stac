@@ -73,6 +73,7 @@ COLLECTIONS = {
     "AMAZONIA1-WFI": "AMAZONIA1/WFI/collection.json",
     "CBERS2-CCD": "CBERS2/CCD/collection.json",
     "CBERS2B-CCD": "CBERS2B/CCD/collection.json",
+    "CBERS2B-HRC": "CBERS2B/HRC/collection.json",
 }
 
 STAC_VERSION = "1.0.0"
@@ -104,7 +105,7 @@ COG_TYPE = "image/tiff; application=geotiff; profile=cloud-optimized"
 #     band: Dict[str, Dict[str, str]]
 
 
-# CBERS-2 and CBERS-2B carry the same camera and are no longer in operation
+# CBERS-2 and CBERS-2B carry the same CCD camera and are no longer in operation
 CBERS2_COMMON: Dict[str, Any] = {
     "quicklook": {"extension": "png", "type": "png"},
     "instruments": ["CCD"],
@@ -274,6 +275,9 @@ CBERS_AM_MISSIONS: Dict[str, Any] = {
         "interval": [["2007-09-19T00:00:00Z", "2010-03-10T23:59:59Z"]],
         "international_designator": "2007-042A",
         **CBERS2_COMMON,
+        "instruments": ["CCD", "HRC"],
+        # The HRC has its own bands, B1 is the blue band of the CCD
+        "HRC": {"meta_band": 1, "band": {"B1": {"common_name": "pan"}}},
     },
 }
 
@@ -565,8 +569,38 @@ BASE_CAMERA = {
             },
             "item_assets": CBERS2_CCD_ITEM_ASSETS,
         },
+        "HRC": {
+            "summaries": {
+                # From the camera, the pixel size of the images is 2.5 m
+                "gsd": [2.7],
+                "sat:platform_international_designator": [
+                    CBERS_AM_MISSIONS["CBERS-2B"]["international_designator"]
+                ],
+            },
+            "item_assets": {
+                "thumbnail": {"title": "Thumbnail", "type": "image/png"},
+                "metadata": {"title": "INPE original metadata", "type": "text/xml"},
+                "B1": {
+                    "type": COG_TYPE,
+                    "eo:bands": [{"name": "B1", "common_name": "pan"}],
+                },
+            },
+        },
     },
 }
+
+
+def get_camera_bands(sat_number: str, camera: str) -> Dict[str, Any]:
+    """
+    Return the bands that may be used by a camera, the key is the band id,
+    e.g. B1. These are the bands of the mission, unless the camera has its own.
+
+    Input:
+    sat_number(str): e.g. CBERS-2B
+    camera(str): e.g. HRC
+    """
+    mission = CBERS_AM_MISSIONS[sat_number]
+    return mission[camera].get("band", mission["band"])
 
 
 def build_collection_name(satellite: str, camera: str, mission: str | None = None):

@@ -17,11 +17,15 @@ from cbers2stac.layers.common.utils import (
     STAC_VERSION,
     build_absolute_prefix,
     build_collection_name,
+    get_camera_bands,
 )
 
+# The HRC divides each path/row into sub-scenes, identified by a letter after
+# the path and a digit after the row, e.g. 177_E_120_4
 TIF_XML_REGEX = re.compile(
     r"(?P<satellite>\w+)_(?P<mission>\w+)_(?P<camera>\w+)_"
-    r"(?P<date>\d{8})_(?P<path>\d{3})_(?P<row>\d{3})_"
+    r"(?P<date>\d{8})_(?P<path>\d{3})(?P<sub_path>_[A-Z])?_"
+    r"(?P<row>\d{3})(?P<sub_row>_\d)?_"
     r"(?P<level>[^\W_]+)(?P<optics>_LEFT|_RIGHT)?_"
     r"BAND(?P<band>\d+)\.(tif|xml)"
 )
@@ -210,6 +214,7 @@ def get_keys_from_cbers_am(  # pylint: disable=too-many-statements,too-many-loca
         # included in the satellite roll
         metadata["off_nadir"] = image.find("x:offNadirAngle", nsp).text
     else:
+        # Includes the CBERS-2B HRC, which looks sideways by rolling the satellite
         metadata["off_nadir"] = metadata["roll"]
 
     # ephemeris node information
@@ -231,11 +236,12 @@ def get_keys_from_cbers_am(  # pylint: disable=too-many-statements,too-many-loca
     metadata["acquisition_date"] = viewing.find("x:center", nsp).text.replace("T", " ")
     metadata["acquisition_day"] = metadata["acquisition_date"].split(" ")[0]
 
-    # derived fields
+    # derived fields, the HRC sub-scene is only in the filename
     metadata["no_level_id"] = (
         f"{metadata['mission']}_{metadata['number']}_{metadata['sensor']}_"
         f"{metadata['acquisition_day'].replace('-', '')}_"
-        f"{int(metadata['path']):03d}_{int(metadata['row']):03d}"
+        f"{int(metadata['path']):03d}{match['sub_path'] or ''}_"
+        f"{int(metadata['row']):03d}{match['sub_row'] or ''}"
     )
 
     # example: CBERS4/MUX/071/092/CBERS_4_MUX_20171105_071_092_L2
@@ -270,7 +276,7 @@ def build_link(rel, href):
 
 
 def build_asset(
-    href, sat_number, title=None, asset_type=None, band_id=None, properties=None
+    href, title=None, asset_type=None, band_id=None, common_name=None, properties=None
 ):  # pylint: disable=too-many-arguments, too-many-positional-arguments
     """
     Build a asset entry
@@ -287,9 +293,7 @@ def build_asset(
     if band_id is not None:
         eo_band = OrderedDict()
         eo_band["name"] = band_id
-        eo_band["common_name"] = CBERS_AM_MISSIONS[sat_number]["band"][band_id][
-            "common_name"
-        ]
+        eo_band["common_name"] = common_name
         asset["eo:bands"] = [eo_band]
     return asset
 
@@ -313,7 +317,7 @@ def get_ccd_band_files(sat_number: str, tif_files: List[str] | None) -> Dict[str
         match = TIF_XML_REGEX.fullmatch(tif_file)
         if match:
             band_files.setdefault(match.group("band"), tif_file)
-    bands = [band_id[1:] for band_id in CBERS_AM_MISSIONS[sat_number]["band"]]
+    bands = [band_id[1:] for band_id in get_camera_bands(sat_number, "CCD")]
     missing = [band for band in bands if band not in band_files]
     assert not missing, f"Missing {sat_number} CCD bands {missing} in {tif_files}"
     return {band: band_files[band] for band in bands}
@@ -326,18 +330,24 @@ def get_band_files(
     Return the TIF filename of each band in the item, the key is the band
     number.
 
+    Raise exception if there is a missing band, only for CBERS-2/2B.
+
     Input:
     cbers_am(dict): CBERS_AM metadata
     item_id(str): STAC item id
     tif_files(list): names of the TIF files in the scene folder, only used for
-                     CBERS-2/2B CCD
+                     CBERS-2/2B
     """
     if cbers_am["sensor"] == "CCD":
         return get_ccd_band_files(cbers_am["sat_number"], tif_files)
-    return {
+    band_files = {
         band: f"{item_id}{cbers_am['optics']}_BAND{band}.tif"
         for band in cbers_am["bands"]
     }
+    if cbers_am["sensor"] == "HRC":
+        missing = sorted(set(band_files.values()) - set(tif_files or []))
+        assert not missing, f"Missing CBERS-2B HRC files {missing} in {tif_files}"
+    return band_files
 
 
 @typing.no_type_check
@@ -349,9 +359,10 @@ def build_stac_item_keys(cbers_am, buckets, tif_files=None):
     cbers_am(dict): CBERS_AM metadata
     buckets(dict): buckets identification
     tif_files(list): names of the TIF files in the scene folder. Required for
-                     CBERS-2/2B CCD, where the name of the red band can't be
-                     built from the XML: it is from CCD2XS if the scene has no
-                     CCD1XS file for it. Not used for the other cameras.
+                     CBERS-2/2B, where all the files must exist. Also, for CCD
+                     the name of the red band can't be built from the XML: it
+                     is from CCD2XS if the scene has no CCD1XS file for it.
+                     Not used for the other missions.
     """
 
     stac_item = OrderedDict()
@@ -363,19 +374,7 @@ def build_stac_item_keys(cbers_am, buckets, tif_files=None):
         "https://stac-extensions.github.io/eo/v1.0.0/schema.json",
         "https://stac-extensions.github.io/sat/v1.0.0/schema.json",
     ]
-    stac_item["id"] = (
-        "%s_%s_%s_%s_"  # pylint: disable=consider-using-f-string
-        "%03d_%03d_L%s"
-        % (
-            cbers_am["mission"],
-            cbers_am["number"],
-            cbers_am["sensor"],
-            cbers_am["acquisition_day"].replace("-", ""),
-            int(cbers_am["path"]),
-            int(cbers_am["row"]),
-            cbers_am["processing_level"],
-        )
-    )
+    stac_item["id"] = f"{cbers_am['no_level_id']}_L{cbers_am['processing_level']}"
 
     stac_item["type"] = "Feature"
 
@@ -511,29 +510,28 @@ def build_stac_item_keys(cbers_am, buckets, tif_files=None):
         + cbers_am["no_level_id"]
         + "."
         + CBERS_AM_MISSIONS[cbers_am["sat_number"]]["quicklook"]["extension"],
-        cbers_am["sat_number"],
         asset_type="image/"
         + CBERS_AM_MISSIONS[cbers_am["sat_number"]]["quicklook"]["type"],
     )
 
     stac_item["assets"]["metadata"] = build_asset(
         main_prefix + cbers_am["download_url"] + "/" + cbers_am["meta_file"],
-        cbers_am["sat_number"],
         asset_type="text/xml",
         title="INPE original metadata",
     )
+    camera_bands = get_camera_bands(cbers_am["sat_number"], cbers_am["sensor"])
     for band, band_file in get_band_files(cbers_am, stac_item["id"], tif_files).items():
         band_id = "B" + band
-        gsd = CBERS_AM_MISSIONS[cbers_am["sat_number"]]["band"][band_id].get("gsd")
+        gsd = camera_bands[band_id].get("gsd")
         if gsd:
             properties = {"gsd": gsd}
         else:
             properties = None
         stac_item["assets"][band_id] = build_asset(
             main_prefix + cbers_am["download_url"] + "/" + band_file,
-            cbers_am["sat_number"],
             asset_type="image/tiff; application=geotiff; " "profile=cloud-optimized",
             band_id=band_id,
+            common_name=camera_bands[band_id]["common_name"],
             properties=properties,
         )
     return stac_item
@@ -606,7 +604,7 @@ def convert_inpe_to_stac(
                          defined, e.g., "png" or "jpg". Required to
                          work with CBERS4 data which may have both extensions.
     tif_files: names of the TIF files in the scene folder, required for
-               CBERS-2/2B CCD.
+               CBERS-2/2B.
 
     Return:
     Dictionary based on INPE's metadata
