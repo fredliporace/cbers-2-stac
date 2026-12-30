@@ -1,0 +1,99 @@
+{
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+    "https://stac-extensions.github.io/projection/v1.0.0/schema.json",
+    "https://stac-extensions.github.io/view/v1.0.0/schema.json",
+    "https://stac-extensions.github.io/eo/v1.0.0/schema.json",
+    "https://stac-extensions.github.io/sat/v1.0.0/schema.json"
+  ],
+  "id": "CBERS_2B_HRC_20071127_212_D_056_5_L2",
+  "type": "Feature",
+  "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+      [
+        [
+          [
+            -87.699822,
+            38.824516
+          ],
+          [
+            -87.385611,
+            38.763457
+          ],
+          [
+            -87.307583,
+            39.006328
+          ],
+          [
+            -87.622836,
+            39.06755
+          ],
+          [
+            -87.699822,
+            38.824516
+          ]
+        ]
+      ]
+    ]
+  },
+  "bbox": [
+    -87.699228,
+    38.761995,
+    -87.307833,
+    39.068809
+  ],
+  "collection": "CBERS2B-HRC",
+  "properties": {
+    "datetime": "2007-11-27T16:49:17Z",
+    "platform": "cbers-2b",
+    "instruments": [
+      "HRC"
+    ],
+    "gsd": 2.7,
+    "view:sun_azimuth": 167.881,
+    "view:sun_elevation": 29.1356,
+    "view:off_nadir": 0.00430653,
+    "proj:epsg": 32616,
+    "sat:platform_international_designator": "2007-042A",
+    "sat:orbit_state": "descending",
+    "cbers:data_type": "L2",
+    "cbers:path": 212,
+    "cbers:row": 56
+  },
+  "links": [
+    {
+      "rel": "self",
+      "href": "https://cbers-stac.s3.amazonaws.com/CBERS2B/HRC/212/056/CBERS_2B_HRC_20071127_212_D_056_5_L2.json"
+    },
+    {
+      "rel": "parent",
+      "href": "https://cbers-stac.s3.amazonaws.com/CBERS2B/HRC/212/056/catalog.json"
+    },
+    {
+      "rel": "collection",
+      "href": "https://cbers-stac.s3.amazonaws.com/CBERS2B/HRC/collection.json"
+    }
+  ],
+  "assets": {
+    "thumbnail": {
+      "href": "https://cbers-meta-pds.s3.amazonaws.com/CBERS2B/HRC/212/056/CBERS_2B_HRC_20071127_212_D_056_5_L2/CBERS_2B_HRC_20071127_212_D_056_5.png",
+      "type": "image/png"
+    },
+    "metadata": {
+      "href": "s3://cbers-pds/CBERS2B/HRC/212/056/CBERS_2B_HRC_20071127_212_D_056_5_L2/CBERS_2B_HRC_20071127_212_D_056_5_L2_BAND1.xml",
+      "title": "INPE original metadata",
+      "type": "text/xml"
+    },
+    "B1": {
+      "href": "s3://cbers-pds/CBERS2B/HRC/212/056/CBERS_2B_HRC_20071127_212_D_056_5_L2/CBERS_2B_HRC_20071127_212_D_056_5_L2_BAND1.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "eo:bands": [
+        {
+          "name": "B1",
+          "common_name": "pan"
+        }
+      ]
+    }
+  }
+}

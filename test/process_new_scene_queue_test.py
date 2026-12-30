@@ -137,6 +137,25 @@ def test_get_s3_keys():
     )
     assert s3_keys["quicklook_keys"]["camera"] == "CCD"
 
+    # CBERS2B HRC case, the sub-scene is not part of the path and row
+    s3_keys = get_s3_keys(
+        "CBERS2B/HRC/177/120/"
+        "CBERS_2B_HRC_20090215_177_E_120_4_L2/"
+        "CBERS_2B_HRC_20090215_177_E_120_4.png"
+    )
+    assert (
+        s3_keys["stac"]
+        == "CBERS2B/HRC/177/120/CBERS_2B_HRC_20090215_177_E_120_4_L2.json"
+    )
+    assert (
+        s3_keys["inpe_metadata"]
+        == "CBERS2B/HRC/177/120/CBERS_2B_HRC_20090215_177_E_120_4_L2/"
+        "CBERS_2B_HRC_20090215_177_E_120_4_L2_BAND1.xml"
+    )
+    assert s3_keys["quicklook_keys"]["camera"] == "HRC"
+    assert s3_keys["quicklook_keys"]["path"] == "177"
+    assert s3_keys["quicklook_keys"]["row"] == "120"
+
     # Amazonia1 case
     s3_keys = get_s3_keys(
         "AMAZONIA1/WFI/035/020/"
@@ -476,6 +495,95 @@ def test_process_message_ccd_incomplete(
     """
     s3_client, _ = s3_buckets
     key = upload_ccd_scene(s3_client, "CBERS_2B_CCD_20080630_331_114_L2", skip)
+    with pytest.raises(AssertionError, match=error):
+        process_message(
+            msg={"key": key},
+            buckets={"cog": "cog", "stac": "stac", "metadata": "cog"},
+            sns_target_arn=sns_topic[1]["TopicArn"],
+            catalog_update_queue=sqs_queues[0].url,
+            catalog_update_table=DBTable.schema()["TableName"],
+        )
+    assert "Contents" not in s3_client.list_objects_v2(Bucket="stac")
+    assert not dynamodb_table.scan()["Items"]
+
+
+def upload_hrc_scene(s3_client, scene_id: str, skip: tuple = ()) -> str:
+    """
+    Upload a CBERS-2B HRC scene to the cog bucket. The TIF and the quicklook
+    are empty, only their names are used.
+
+    skip: files with these suffixes are not uploaded
+    Return the quicklook key
+    """
+    path, _, row = scene_id.split("_")[4:7]
+    folder = f"CBERS2B/HRC/{path}/{row}/{scene_id}"
+    xml = f"{scene_id}_BAND1.xml"
+    quicklook = f"{scene_id.removesuffix('_L2')}.png"
+    contents = {
+        f"{scene_id}_BAND1.tif": b"",
+        quicklook: b"",
+        xml: pathlib.Path(f"test/fixtures/{xml}").read_bytes(),
+    }
+    for name, body in contents.items():
+        if not name.endswith(tuple(skip)):
+            s3_client.put_object(Bucket="cog", Key=f"{folder}/{name}", Body=body)
+    return f"{folder}/{quicklook}"
+
+
+@pytest.mark.s3_buckets_args(["cog", "stac"])
+@pytest.mark.sqs_queues_args(["catup_queue"])
+@pytest.mark.dynamodb_table_args({**(DBTable.schema())})
+def test_process_message_hrc(s3_buckets, sqs_queues, sns_topic, dynamodb_table):
+    """
+    CBERS-2B HRC scene, all the files of the item must exist
+    """
+    s3_client, _ = s3_buckets
+    scene_id = "CBERS_2B_HRC_20090215_177_E_120_4_L2"
+    stac_key = f"CBERS2B/HRC/177/120/{scene_id}.json"
+    process_message(
+        msg={"key": upload_hrc_scene(s3_client, scene_id)},
+        buckets={"cog": "cog", "stac": "stac", "metadata": "cog"},
+        sns_target_arn=sns_topic[1]["TopicArn"],
+        catalog_update_queue=sqs_queues[0].url,
+        catalog_update_table=DBTable.schema()["TableName"],
+    )
+    assert [item["stacitem"] for item in dynamodb_table.scan()["Items"]] == [stac_key]
+    item = json.loads(
+        s3_client.get_object(Bucket="stac", Key=stac_key)["Body"].read().decode("utf-8")
+    )
+    assert item["id"] == scene_id
+    assert item["links"][0]["href"] == f"https://stac.s3.amazonaws.com/{stac_key}"
+    assert list(item["assets"]) == ["thumbnail", "metadata", "B1"]
+    in_item = {
+        asset["href"]
+        .replace("s3://cog/", "")
+        .replace("https://cog.s3.amazonaws.com/", "")
+        for asset in item["assets"].values()
+    }
+    in_bucket = {
+        obj["Key"] for obj in s3_client.list_objects_v2(Bucket="cog")["Contents"]
+    }
+    assert in_item == in_bucket
+
+
+@pytest.mark.parametrize(
+    "skip, error",
+    [
+        (("_BAND1.tif",), "Missing CBERS-2B HRC files"),
+        (("_BAND1.xml",), "Can't find metadata"),
+    ],
+)
+@pytest.mark.s3_buckets_args(["cog", "stac"])
+@pytest.mark.sqs_queues_args(["catup_queue"])
+@pytest.mark.dynamodb_table_args({**(DBTable.schema())})
+def test_process_message_hrc_incomplete(
+    s3_buckets, sqs_queues, sns_topic, dynamodb_table, skip, error
+):  # pylint: disable=too-many-arguments, too-many-positional-arguments
+    """
+    There is no item for a CBERS-2B HRC scene with a missing file
+    """
+    s3_client, _ = s3_buckets
+    key = upload_hrc_scene(s3_client, "CBERS_2B_HRC_20090215_177_E_120_4_L2", skip)
     with pytest.raises(AssertionError, match=error):
         process_message(
             msg={"key": key},

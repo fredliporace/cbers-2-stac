@@ -283,8 +283,12 @@ def test_get_base_collection():
     col = get_base_collection(sat_mission="AMAZONIA1", camera="WFI")
     assert col["providers"][0]["url"] == "http://www.inpe.br/amazonia1"
 
-    for sat_mission in ["CBERS2", "CBERS2B"]:
-        col = get_base_collection(sat_mission=sat_mission, camera="CCD")
+    for sat_mission, camera in [
+        ("CBERS2", "CCD"),
+        ("CBERS2B", "CCD"),
+        ("CBERS2B", "HRC"),
+    ]:
+        col = get_base_collection(sat_mission=sat_mission, camera=camera)
         assert col["providers"][1]["name"] == "scitekno"
         assert col["providers"][1]["url"] == "https://scitekno.com.br"
 
@@ -295,6 +299,7 @@ def test_get_base_collection():
         ("CBERS", "4", "AWFI", 64.0),
         ("AMAZONIA", "1", "WFI", 64.0),
         ("CBERS", "2B", "CCD", 20.0),
+        ("CBERS", "2B", "HRC", 2.7),
     ],
 )
 def test_base_stac_catalog(

@@ -54,6 +54,16 @@ def test_collection_json_schema(tmp_path):
             json.dump(col_dict, out_filename, indent=2)
         jsv.validate_all(collection_filename)
 
+    # Checks the CBERS-2B HRC collection
+    col_dict = base_stac_catalog("cbers-stac", "CBERS", "2B", "HRC")
+    assert col_dict["id"] == "CBERS2B-HRC"
+    assert col_dict["summaries"]["gsd"] == [2.7]
+    assert list(col_dict["item_assets"]) == ["thumbnail", "metadata", "B1"]
+    collection_filename = f"{str(tmp_path)}/CBERS2B_HRC_collection.json"
+    with open(collection_filename, "w", encoding="utf-8") as out_filename:
+        json.dump(col_dict, out_filename, indent=2)
+    jsv.validate_all(collection_filename)
+
     # Checks all CBERS-4 collections
     collections = ["MUX", "AWFI", "PAN5M", "PAN10M"]
     for collection in collections:
