@@ -47,6 +47,22 @@ def epsg_from_utm_zone(zone):
     return epsg
 
 
+def get_utm_zone(latitude, longitude):
+    """
+    Return the UTM zone number of a scene center.
+
+    The zone comes only from the longitude. utm.from_latlon applies the
+    Norway and Svalbard exceptions, and INPE does not: the scene
+    CBERS_4_PAN10M_20260726_137_018_L2 is centered at 72.05N, 8.93E and its
+    TIF is zone 32, while from_latlon returns zone 31 (#137). Coordinates
+    outside the UTM limits still raise, as from_latlon does.
+    """
+    # from_latlon rejects coordinates outside the UTM limits. Its zone is
+    # discarded because it applies the Norway and Svalbard exceptions.
+    utm.from_latlon(float(latitude), float(longitude))
+    return int(utm.latlon_to_zone_number(0, float(longitude)))
+
+
 @typing.no_type_check
 def get_keys_from_cbers_am(  # pylint: disable=too-many-statements,too-many-locals
     cb_am_metadata: str,
@@ -477,9 +493,7 @@ def build_stac_item_keys(cbers_am, buckets, tif_files=None):
     assert cbers_am["projection_name"] == "UTM", (
         "Unsupported projection " + cbers_am["projection_name"]
     )
-    utm_zone = int(
-        utm.from_latlon(float(cbers_am["ct_lat"]), float(cbers_am["ct_lon"]))[2]
-    )
+    utm_zone = get_utm_zone(cbers_am["ct_lat"], cbers_am["ct_lon"])
     if float(cbers_am["ct_lat"]) < 0.0:
         utm_zone *= -1
     stac_item["properties"]["proj:epsg"] = int(epsg_from_utm_zone(utm_zone))

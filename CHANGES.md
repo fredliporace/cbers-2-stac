@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* STAC items of scenes near Norway and Svalbard use the UTM zone of the scene center longitude, matching INPE, instead of the zone exceptions applied by `utm.from_latlon` (https://github.com/fredliporace/cbers-2-stac/issues/137)
 * Support for CBERS-2B HRC scenes, with the new collection `CBERS2B-HRC` (https://github.com/fredliporace/cbers-2-stac/issues/133)
 * Support for CBERS-2 and CBERS-2B CCD scenes, with the new collections `CBERS2-CCD` and `CBERS2B-CCD`
 * STAC API search accepts open intervals in `datetime`, such as `2026-11-01T00:00:00Z/..`, and a single date-time returns only the items at that instant instead of all the later ones (https://github.com/fredliporace/cbers-2-stac/issues/122)
