@@ -217,6 +217,8 @@ An item for a CBERS-2/2B scene is created only if all its bands, five for CCD an
 
 The HRC divides each path and row into sub-scenes, identified by a letter (A to E) and a digit (1 to 5). They are part of the scene directory and of the item id, but there is no catalog level for them. For instance, the files of sub-scene `E`, `4` of path 177 and row 120 are in `CBERS2B/HRC/177/120/CBERS_2B_HRC_20090215_177_E_120_4_L2/`.
 
+If a scene has both L2 and L4 in the bucket, only the L4 is served. When the L4 is processed, the L2 item is removed from the STAC bucket and from the index, and after that the L2 is skipped. For a scene that already has both items, reconcile its L4. The exception are the L4s with only half of the image, with `_LEFT_` or `_RIGHT_` in the names of the files: both levels are served for these scenes.
+
 The indexed documents are immediately available through the STAC API. The static catalogs are updated every 30 minutes. To update the static catalogs before that you may execute the ```generate_catalog_levels_to_be_updated_lambda``` lambda.
 
 ### Reconciliation from STAC static catalog

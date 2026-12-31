@@ -14,7 +14,12 @@ from cbers2stac.layers.common.cbers_2_stac import (
     candidate_xml_files,
     convert_inpe_to_stac,
 )
-from cbers2stac.layers.common.utils import CBERS_AM_MISSIONS, get_client
+from cbers2stac.layers.common.utils import (
+    CBERS_AM_MISSIONS,
+    get_client,
+    get_replaced_item_id,
+    is_half_image_file,
+)
 
 # Get rid of "Found credentials in environment variables" messages
 logging.getLogger("botocore.credentials").disabled = True
@@ -148,9 +153,10 @@ def build_sns_topic_msg_attributes(stac_item):
     return message_attr
 
 
-def list_tif_files(bucket: str, folder: str) -> List[str]:
+def list_files(bucket: str, folder: str) -> List[str]:
     """
-    Return the names of the TIF files in a scene folder.
+    Return the names of the files in a scene folder, empty if there is no
+    such folder.
 
     Input:
     bucket(string): COG bucket
@@ -160,8 +166,37 @@ def list_tif_files(bucket: str, folder: str) -> List[str]:
         Bucket=bucket, Prefix=folder + "/", RequestPayer="requester"
     )
     assert not response["IsTruncated"], f"Too many files in {folder}"
-    names = [obj["Key"].split("/")[-1] for obj in response.get("Contents", [])]
-    return [name for name in names if name.endswith(".tif")]
+    return [obj["Key"].split("/")[-1] for obj in response.get("Contents", [])]
+
+
+def has_complete_l4(bucket: str, quicklook_key: str) -> bool:
+    """
+    Check if the bucket has the L4 of an L2 scene, with the complete image.
+
+    The files are checked, and not the L4 item, because the item may not exist
+    yet: a reconcile may process both levels at about the same time.
+
+    Input:
+    bucket(string): COG bucket
+    quicklook_key(string): quicklook key of the L2 scene
+    """
+    l2_id = parse_quicklook_key(quicklook_key)["scene_id"]
+    l4_id = l2_id.removesuffix("_L2") + "_L4"
+    l4_metadata_key = get_s3_keys(quicklook_key.replace(f"/{l2_id}/", f"/{l4_id}/"))[
+        "inpe_metadata"
+    ]
+    folder, metadata = l4_metadata_key.rsplit("/", 1)
+    files = list_files(bucket=bucket, folder=folder)
+    # The quicklook is the last file to be written and the one that triggers
+    # the processing. Without it there is no L4 item, at least for now.
+    if not any(name.endswith((".jpg", ".png")) for name in files):
+        return False
+    # The L4 item is built from the first of these files that exists. Its name
+    # tells if the item has the complete image.
+    for candidate in candidate_xml_files(metadata):
+        if candidate in files:
+            return not is_half_image_file(candidate)
+    return False
 
 
 def process_message(
@@ -175,6 +210,10 @@ def process_message(
     Process a single message. Generate STAC item, send STAC item to SNS topic,
     write key into DynamoDB table and, optionally, send key to queue for
     further processing.
+
+    Only the L4 is served if a scene has both L2 and L4, unless the L4 has only
+    half of the image: an L4 removes the L2 item from the STAC bucket, and an L2
+    is skipped if its L4 is in the COG bucket.
 
     Input:
       msg(dict): message (quicklook) to be processed, quicklook s3 key is 'key'.
@@ -201,6 +240,15 @@ def process_message(
     ), (
         "Unrecognized key: " + metadata_keys["quicklook_keys"]["camera"]
     )
+
+    if metadata_keys["quicklook_keys"]["scene_id"].endswith("_L2") and has_complete_l4(
+        bucket=buckets["cog"], quicklook_key=msg["key"]
+    ):
+        LOGGER.info(
+            "Skipping %s, the scene has an L4.",
+            metadata_keys["quicklook_keys"]["scene_id"],
+        )
+        return
 
     local_stac_item = "/tmp/" + metadata_keys["stac"].split("/")[-1]
     found = False
@@ -230,10 +278,14 @@ def process_message(
     # For the other missions the TIF names are built from the metadata.
     tif_files = None
     if metadata_keys["quicklook_keys"]["camera"] in ("CCD", "HRC"):
-        tif_files = list_tif_files(
-            bucket=buckets["cog"],
-            folder="/".join(metadata_keys["inpe_metadata"].split("/")[0:-1]),
-        )
+        tif_files = [
+            name
+            for name in list_files(
+                bucket=buckets["cog"],
+                folder="/".join(metadata_keys["inpe_metadata"].split("/")[0:-1]),
+            )
+            if name.endswith(".tif")
+        ]
     stac_meta = convert_inpe_to_stac(
         inpe_metadata_filename=local_inpe_metadata,
         stac_metadata_filename=local_stac_item,
@@ -251,6 +303,17 @@ def process_message(
         Message=json.dumps(stac_meta),
         MessageAttributes=build_sns_topic_msg_attributes(stac_meta),
     )
+
+    # Remove the item replaced by this one, no error if it does not exist. This
+    # is after the new item is published, so the old one is kept if that fails,
+    # and before the catalog update, which lists the items in the bucket. The
+    # removal from the search index is done when the new item is indexed.
+    replaced_item_id = get_replaced_item_id(stac_meta)
+    if replaced_item_id:
+        get_client("s3").delete_object(
+            Bucket=buckets["stac"],
+            Key=f"{metadata_keys['stac'].rsplit('/', 1)[0]}/{replaced_item_id}.json",
+        )
 
     # Send message to update catalog tree queue
     if catalog_update_queue:

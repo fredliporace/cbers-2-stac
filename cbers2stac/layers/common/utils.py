@@ -4,6 +4,7 @@ Definitions for base item, catalog and collections
 """
 
 import os
+import re
 from collections import OrderedDict
 from typing import TYPE_CHECKING, Any, Dict, KeysView, List
 from urllib.parse import urlencode
@@ -773,6 +774,36 @@ def build_absolute_prefix(
         prefix += "/%03d" % int(row)  # pylint: disable=consider-using-f-string
     prefix += "/"
     return prefix
+
+
+def is_half_image_file(filename: str) -> bool:
+    """
+    True if the file has only the left or the right half of the image, e.g.
+    CBERS_4_AWFI_20240106_153_129_L4_LEFT_BAND13.tif
+
+    :param filename str: ditto, the path is ignored
+    """
+    return re.search(r"_(LEFT|RIGHT)_", filename.split("/")[-1]) is not None
+
+
+def get_replaced_item_id(stac_item: Dict[str, Any]) -> str | None:
+    """
+    Return the id of the item that is replaced by stac_item and must not be
+    served. This is the L2 of the same scene if stac_item is an L4, see #139.
+    There may be no such item in the catalog.
+
+    An L4 with only half of the image does not replace the L2, which has all
+    of it.
+
+    :param stac_item dict: complete item, the names of the files in the assets
+                           are required
+    :return: item id, None if no item is replaced
+    """
+    if not stac_item["id"].endswith("_L4"):
+        return None
+    if any(is_half_image_file(asset["href"]) for asset in stac_item["assets"].values()):
+        return None
+    return stac_item["id"].removesuffix("_L4") + "_L2"
 
 
 def get_collection_ids() -> KeysView[str]:

@@ -495,3 +495,21 @@ def test_item_search_from_s3(monkeypatch, s3_bucket, es_client):
         fcol = json.loads(ret["body"])
         assert fcol["features"] == expected
         assert ("links" in fcol) == (page == 1)
+
+    # An item that was removed from the bucket, but not yet from the index, is
+    # not returned and does not fail the search
+    s3_bucket[0].delete_object(
+        Bucket="cbers-stac", Key=items[3]["links"][0]["href"].split("/", 3)[3]
+    )
+    ret = stac_search_endpoint_handler(
+        {
+            "httpMethod": "POST",
+            "body": json.dumps({"limit": 20}),
+            "headers": {"Host": "localhost"},
+            "path": "/search",
+            "requestContext": {"path": "/search"},
+        },
+        None,
+    )
+    assert ret["statusCode"] == "200", ret["body"]
+    assert json.loads(ret["body"])["features"] == items[:3] + items[4:20]

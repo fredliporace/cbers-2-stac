@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Only the L4 item is served when a scene has both L2 and L4, unless the L4 has only the left or the right half of the image. The search ignores the indexed items that are not in the STAC bucket, instead of returning an error (https://github.com/fredliporace/cbers-2-stac/issues/139)
 * STAC items are created for scenes with the center south of 80°S or north of 84°N, with the UTM zone from the origin longitude in INPE's metadata (https://github.com/fredliporace/cbers-2-stac/issues/134)
 * Support for CBERS-2B HRC scenes, with the new collection `CBERS2B-HRC` (https://github.com/fredliporace/cbers-2-stac/issues/133)
 * Support for CBERS-2 and CBERS-2B CCD scenes, with the new collections `CBERS2-CCD` and `CBERS2B-CCD`
