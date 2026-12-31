@@ -952,6 +952,15 @@ class CBERS2STACStack(Stack):
         # API
         if settings.enable_api:
             self.create_api_lambdas()
+            # The items are read with the public permission of the bucket. This
+            # one makes S3 return NoSuchKey, and not AccessDenied, for an item
+            # that is not in the bucket, see stac_items_from_documents.
+            self.api_lambdas_["SearchEndpointLambda"].add_to_role_policy(
+                iam.PolicyStatement(
+                    actions=["s3:ListBucket"],
+                    resources=[stac_working_bucket.bucket_arn],
+                )
+            )
             self.create_api_gateway()
             self.create_es_domain()
 

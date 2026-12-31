@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Tuple, Union
 
 from aws_requests_auth.boto_utils import BotoAWSRequestsAuth  # type: ignore
+from botocore.exceptions import ClientError
 from opensearchpy import (  # type: ignore
     OpenSearch,
     Q,
@@ -26,6 +27,7 @@ from cbers2stac.layers.common.utils import (
     get_client,
     get_collection_ids,
     get_collection_s3_key,
+    get_replaced_item_id,
     next_page_get_method_params,
     parse_api_gateway_event,
     static_to_api_collection,
@@ -169,6 +171,10 @@ def stac_items_from_documents(documents: List[dict]) -> List[dict]:
     the STAC bucket, otherwise the document is the item. The items are read in
     parallel since a page may have hundreds of them.
 
+    A document is ignored if its item is not in the bucket. An L2 item replaced
+    by its L4 is removed from the bucket before it is removed from the index,
+    and it returns to the index if an old message is processed again, see #139.
+
     :param documents list: documents from the index
     :rtype: list
     :return: stac items
@@ -182,13 +188,22 @@ def stac_items_from_documents(documents: List[dict]) -> List[dict]:
     # thread-safe but their creation is not.
     get_client("s3")
 
-    def read_item(document: dict) -> dict:
+    def read_item(document: dict) -> dict | None:
         if "s3_key" not in document:
             return document
-        return stac_item_from_s3_key(bucket=bucket, key=document["s3_key"])
+        try:
+            return stac_item_from_s3_key(bucket=bucket, key=document["s3_key"])
+        except ClientError as excp:
+            # S3 only returns this code if the lambda is allowed to list the
+            # bucket, otherwise it is AccessDenied
+            if excp.response["Error"]["Code"] != "NoSuchKey":
+                raise
+            LOGGER.warning("Not in the STAC bucket: %s", document["s3_key"])
+            return None
 
     with ThreadPoolExecutor(max_workers=S3_READ_THREADS) as executor:
-        return list(executor.map(read_item, documents))
+        items = executor.map(read_item, documents)
+        return [item for item in items if item is not None]
 
 
 def strip_stac_item(item: dict) -> dict:
@@ -489,19 +504,26 @@ def bulk_create_document_in_index(
     stripped: bool = False,
 ) -> int:
     """
-    Create operation, bulk mode.
+    Create operation, bulk mode. The items replaced by the inserted ones, see
+    get_replaced_item_id, are removed from the index.
     Return the number of inserted items, raise exception one update fails
     """
 
     # @todo include timeout option
     # @todo use generator instead of building list
     stac_updates = []
+    stac_deletes = []
 
     for item in stac_items:
-        if not stripped:
-            dict_item = json.loads(item)
-        else:
-            dict_item = strip_stac_item(json.loads(item))
+        dict_item = json.loads(item)
+        # This requires the assets, which are removed from a stripped item
+        replaced_item_id = get_replaced_item_id(dict_item)
+        if replaced_item_id:
+            stac_deletes.append(
+                {"_id": replaced_item_id, "_op_type": "delete", "_index": "stac"}
+            )
+        if stripped:
+            dict_item = strip_stac_item(dict_item)
         if not update_if_exists:
             bulk_item = {}
             # doc type is deprecated
@@ -526,6 +548,12 @@ def bulk_create_document_in_index(
 
     # stats_only=False above make sure we are dealing with an list here
     assert len(errors) == 0, errors  # type: ignore
+
+    # This is after the inserts because the replaced item may be in the same
+    # batch. Most of the items do not replace any other, so it is not an error
+    # if the document does not exist (404). Any other error raises an exception.
+    if stac_deletes:
+        bulk(client=es_client, actions=stac_deletes, ignore_status=(404,))
     return success
 
 

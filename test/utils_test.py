@@ -10,6 +10,7 @@ from cbers2stac.layers.common.utils import (
     get_collection_ids,
     get_collection_s3_key,
     get_collections_for_satmission,
+    get_replaced_item_id,
     get_satmissions,
     next_page_get_method_params,
     parse_api_gateway_event,
@@ -194,3 +195,25 @@ def test_next_page_get_method_params():
 
     params = next_page_get_method_params(None)
     assert params == "page=2"
+
+
+def test_get_replaced_item_id():
+    """test_get_replaced_item_id"""
+
+    def replaced_by(fixture: str) -> str | None:
+        with open(f"test/fixtures/{fixture}.json", "r", encoding="utf-8") as fin:
+            return get_replaced_item_id(json.load(fin))
+
+    assert (
+        replaced_by("ref_CBERS_4_AWFI_20170409_167_123_L4")
+        == "CBERS_4_AWFI_20170409_167_123_L2"
+    )
+    # Complete image
+    assert (
+        replaced_by("ref_AMAZONIA_1_WFI_20220811_036_018_L4")
+        == "AMAZONIA_1_WFI_20220811_036_018_L2"
+    )
+    # Only the left half of the image
+    assert replaced_by("ref_AMAZONIA_1_WFI_20220810_033_018_L4") is None
+    # L2 does not replace anything
+    assert replaced_by("ref_CBERS_4_MUX_20170528_090_084_L2") is None

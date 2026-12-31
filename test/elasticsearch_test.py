@@ -7,10 +7,12 @@ import json
 import threading
 import time
 from test.conftest import ENDPOINT_URL
+from typing import List, Tuple
 
 import boto3
 import opensearchpy
 import pytest
+from botocore.exceptions import ClientError
 from opensearchpy import OpenSearch
 from opensearchpy.helpers import BulkIndexError
 
@@ -141,6 +143,8 @@ def test_stac_items_from_documents(monkeypatch):
             time.sleep(0.2)
         if key == "missing":
             raise RuntimeError("missing item")
+        if key in ("NoSuchKey", "AccessDenied"):
+            raise ClientError({"Error": {"Code": key}}, "GetObject")
         return {"id": key}
 
     monkeypatch.setattr(es, "stac_item_from_s3_key", read_item)
@@ -159,6 +163,13 @@ def test_stac_items_from_documents(monkeypatch):
     # An error in a single item is not hidden
     with pytest.raises(RuntimeError, match="missing item"):
         stac_items_from_documents([{"s3_key": "2"}, {"s3_key": "missing"}])
+    with pytest.raises(ClientError, match="AccessDenied"):
+        stac_items_from_documents([{"s3_key": "2"}, {"s3_key": "AccessDenied"}])
+
+    # ... unless the item was removed from the bucket
+    assert stac_items_from_documents(
+        [{"s3_key": "2"}, {"s3_key": "NoSuchKey"}, {"s3_key": "3"}]
+    ) == [{"id": "2"}, {"id": "3"}]
 
 
 def test_parse_datetime():
@@ -370,6 +381,66 @@ def test_bulk_create_document_in_index_upsert(es_client):
 
     doc = es_client.get(index="stac", id="CBERS_4_AWFI_20170409_167_123_L4")
     assert doc["_source"]["id"] == "CBERS_4_AWFI_20170409_167_123_L4"
+
+
+def test_bulk_create_document_in_index_l2_and_l4(es_client):
+    """
+    An L4 removes the L2 of the same scene from the index, unless it has only
+    half of the image
+    """
+
+    def item_pair(l4_id: str) -> Tuple[str, str]:
+        """Return the L2 and the L4 of a scene, from the reference L4"""
+        with open(f"test/fixtures/ref_{l4_id}.json", "r", encoding="utf-8") as fin:
+            l4_item = fin.read()
+        return l4_item.replace("_L4", "_L2").replace("_LEFT", ""), l4_item
+
+    def index_items(*stac_items: str) -> int:
+        """Same options as in production"""
+        return bulk_create_document_in_index(
+            es_client=es_client,
+            stac_items=list(stac_items),
+            update_if_exists=True,
+            stripped=True,
+        )
+
+    def indexed(scene: str) -> List[str]:
+        """Return the levels of the scene that are in the index"""
+        return [
+            level
+            for level in ("L2", "L4")
+            if es_client.exists(index="stac", id=f"{scene}_{level}")
+        ]
+
+    complete = "CBERS_4_AWFI_20170409_167_123"
+    l2_item, l4_item = item_pair(f"{complete}_L4")
+    half = "AMAZONIA_1_WFI_20220810_033_018"
+    half_l2_item, half_l4_item = item_pair(f"{half}_L4")
+
+    # No L2 in the index, the L4 is indexed twice
+    assert index_items(l4_item) == 1
+    assert index_items(l4_item) == 1
+    assert indexed(complete) == ["L4"]
+    es_client.delete(index="stac", id=f"{complete}_L4")
+
+    # L2 indexed before, the other items are not changed
+    assert index_items(l2_item, half_l2_item) == 2
+    assert indexed(complete) == ["L2"]
+    assert index_items(l4_item) == 1
+    assert indexed(complete) == ["L4"]
+    assert indexed(half) == ["L2"]
+
+    # Same batch, in both orders. Only the inserted items are counted
+    assert index_items(l2_item, l4_item) == 2
+    assert indexed(complete) == ["L4"]
+    assert index_items(l4_item, l2_item) == 2
+    assert indexed(complete) == ["L4"]
+
+    # Half of the image, in both orders
+    assert index_items(half_l4_item) == 1
+    assert indexed(half) == ["L2", "L4"]
+    assert index_items(half_l2_item) == 1
+    assert indexed(half) == ["L2", "L4"]
 
 
 def test_basic_search(es_client: OpenSearch):

@@ -13,12 +13,14 @@ from cbers2stac.process_new_scene_queue.code import (  # process_queue
     build_sns_topic_msg_attributes,
     convert_inpe_to_stac,
     get_s3_keys,
+    has_complete_l4,
     parse_quicklook_key,
     process_message,
     process_queue,
     process_trigger,
     sqs_messages,
 )
+from cbers2stac.update_catalog_tree.code import build_catalog_from_s3
 
 
 def populate_bucket_test_case_1(bucket: str, s3_client):
@@ -599,3 +601,165 @@ def test_process_message_hrc_incomplete(
         )
     assert "Contents" not in s3_client.list_objects_v2(Bucket="stac")
     assert not dynamodb_table.scan()["Items"]
+
+
+@pytest.mark.parametrize(
+    "l2_folder, l4_files, expected",
+    [
+        (
+            "CBERS4/PAN5M/153/122/CBERS_4_PAN5M_20191216_153_122_L2",
+            ["122.png", "122_L4_BAND1.tif", "122_L4_BAND1.xml"],
+            True,
+        ),
+        (
+            "CBERS4/PAN5M/153/122/CBERS_4_PAN5M_20191216_153_122_L2",
+            ["122.jpg", "122_L4_BAND1.tif", "122_L4_BAND1.xml"],
+            True,
+        ),
+        # The metadata may be from another band
+        (
+            "CBERS4/PAN10M/154/121/CBERS_4_PAN10M_20200612_154_121_L2",
+            ["121.png", "121_L4_BAND3.tif", "121_L4_BAND3.xml"],
+            True,
+        ),
+        # No L4
+        ("CBERS4/PAN5M/153/122/CBERS_4_PAN5M_20191216_153_122_L2", [], False),
+        # L4 still being ingested, or not able to be processed
+        (
+            "CBERS4/PAN5M/153/122/CBERS_4_PAN5M_20191216_153_122_L2",
+            ["122_L4_BAND1.tif", "122_L4_BAND1.xml"],
+            False,
+        ),
+        (
+            "CBERS4/PAN5M/153/122/CBERS_4_PAN5M_20191216_153_122_L2",
+            ["122.png", "122_L4_BAND1.tif"],
+            False,
+        ),
+        # Half of the image
+        (
+            "CBERS4/AWFI/156/123/CBERS_4_AWFI_20261128_156_123_L2",
+            ["123.png", "123_L4_LEFT_BAND14.tif", "123_L4_LEFT_BAND14.xml"],
+            False,
+        ),
+        (
+            "AMAZONIA1/WFI/033/018/AMAZONIA_1_WFI_20220810_033_018_L2",
+            ["018.png", "018_L4_RIGHT_BAND2.tif", "018_L4_RIGHT_BAND2.xml"],
+            False,
+        ),
+    ],
+)
+@pytest.mark.s3_bucket_args("cog")
+def test_has_complete_l4(s3_bucket, l2_folder, l4_files, expected):
+    """
+    test_has_complete_l4, the names of the L4 files start after the path
+    """
+    l2_id = l2_folder.split("/")[-1]
+    no_row_id = l2_id.removesuffix("_L2").rsplit("_", 1)[0]
+    l2_quicklook = f"{l2_folder}/{l2_id.removesuffix('_L2')}.png"
+    l4_folder = l2_folder.removesuffix("_L2") + "_L4"
+    for key in [l2_quicklook] + [f"{l4_folder}/{no_row_id}_{n}" for n in l4_files]:
+        s3_bucket[0].put_object(Bucket="cog", Key=key, Body=b"")
+    assert has_complete_l4(bucket="cog", quicklook_key=l2_quicklook) == expected
+
+
+def upload_awfi_scene(s3_client, level: int, optics: str = "") -> str:
+    """
+    Upload the CBERS-4 AWFI scene 20170409_167_123 to the cog bucket, with only
+    the files used to create the item. The metadata of the L2 is the one of the
+    L4 with a different level.
+
+    optics: _LEFT or _RIGHT for a scene with half of the image
+    Return the quicklook key
+    """
+    scene = "CBERS_4_AWFI_20170409_167_123"
+    folder = f"CBERS4/AWFI/167/123/{scene}_L{level}"
+    metadata = pathlib.Path(f"test/fixtures/{scene}_L4_BAND14.xml").read_text(
+        encoding="utf-8"
+    )
+    assert metadata.count("<level>4</level>") == 1
+    s3_client.put_object(
+        Bucket="cog",
+        Key=f"{folder}/{scene}_L{level}{optics}_BAND14.xml",
+        Body=metadata.replace("<level>4</level>", f"<level>{level}</level>"),
+    )
+    s3_client.put_object(Bucket="cog", Key=f"{folder}/{scene}.png", Body=b"")
+    return f"{folder}/{scene}.png"
+
+
+@pytest.mark.parametrize(
+    "l4_optics, uploads, processed, served, published",
+    [
+        # L2 ingested before the L4, which removes it. The last L2 is a reconcile
+        ("", ["L2", "L4"], ["L2", "L4", "L2"], ["L4"], 2),
+        # Both are already in the bucket, in both orders
+        ("", ["L2+L4"], ["L2", "L4"], ["L4"], 1),
+        ("", ["L2+L4"], ["L4", "L2"], ["L4"], 1),
+        # A single level
+        ("", ["L4"], ["L4"], ["L4"], 1),
+        ("", ["L2"], ["L2"], ["L2"], 1),
+        # The L4 has half of the image, both are served
+        ("_LEFT", ["L2+L4"], ["L2", "L4"], ["L2", "L4"], 2),
+        ("_LEFT", ["L2+L4"], ["L4", "L2"], ["L2", "L4"], 2),
+        ("_RIGHT", ["L2+L4"], ["L4", "L2"], ["L2", "L4"], 2),
+    ],
+)
+@pytest.mark.s3_buckets_args(["cog", "stac"])
+@pytest.mark.sqs_queues_args(["catup_queue", "items_queue"])
+@pytest.mark.dynamodb_table_args({**(DBTable.schema())})
+def test_process_message_l2_and_l4(
+    s3_buckets,
+    sqs_queues,
+    sns_topic,
+    dynamodb_table,
+    l4_optics,
+    uploads,
+    processed,
+    served,
+    published,
+):  # pylint: disable=too-many-arguments, too-many-positional-arguments, too-many-locals
+    """
+    Only the L4 is served if the scene has both levels, unless the L4 has only
+    half of the image
+
+    uploads: levels uploaded before each of the first messages is processed
+    processed: levels of the messages, in order
+    served: levels left in the STAC bucket and in the static catalog
+    published: number of items sent to the topic, and of catalog updates
+    """
+    s3_client, _ = s3_buckets
+    catup_queue, items_queue = sqs_queues
+    sns_client, topic = sns_topic
+    sns_client.subscribe(
+        TopicArn=topic["TopicArn"],
+        Protocol="sqs",
+        Endpoint=items_queue.attributes["QueueArn"],
+    )
+
+    scene = "CBERS_4_AWFI_20170409_167_123"
+    prefix = "CBERS4/AWFI/167/123"
+    keys = {}
+    for index, processed_level in enumerate(processed):
+        for level in uploads[index].split("+") if index < len(uploads) else []:
+            keys[level] = upload_awfi_scene(
+                s3_client, int(level[1]), l4_optics if level == "L4" else ""
+            )
+        process_message(
+            msg={"key": keys[processed_level]},
+            buckets={"cog": "cog", "stac": "stac", "metadata": "cog"},
+            sns_target_arn=topic["TopicArn"],
+            catalog_update_queue=catup_queue.url,
+            catalog_update_table=DBTable.schema()["TableName"],
+        )
+
+    items = [f"{scene}_{level}.json" for level in served]
+    assert [
+        obj["Key"] for obj in s3_client.list_objects_v2(Bucket="stac")["Contents"]
+    ] == [f"{prefix}/{item}" for item in items]
+    catalog = build_catalog_from_s3(bucket="stac", prefix=prefix)
+    assert [link["href"] for link in catalog["links"] if link["rel"] == "item"] == items
+    check_queue_size(items_queue, published)
+    check_queue_size(catup_queue, published)
+    # The catalog update is always requested for the served items
+    assert {f"{prefix}/{item}" for item in items} <= {
+        item["stacitem"] for item in dynamodb_table.scan()["Items"]
+    }
