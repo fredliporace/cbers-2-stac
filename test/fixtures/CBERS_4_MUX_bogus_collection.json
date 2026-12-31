@@ -10,9 +10,9 @@
       "url": "http://www.cbers.inpe.br"
     },
     {
-      "name": "AMS Kepler",
+      "name": "scitekno",
       "type": "processor",
-      "url": "http://www.amskepler.com"
+      "url": "https://scitekno.com.br"
     },
     {
       "name": "Amazon Web Services",
