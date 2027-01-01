@@ -107,7 +107,7 @@ COG_TYPE = "image/tiff; application=geotiff; profile=cloud-optimized"
 
 
 # The processor of all missions, included in the providers of each collection
-SCITEKNO_PROVIDER: Dict[str, Any] = {
+PROVIDER: Dict[str, Any] = {
     "name": "scitekno",
     "roles": ["processor"],
     "description": "Convert INPE's original TIFF to COG "
@@ -133,7 +133,7 @@ CBERS2_COMMON: Dict[str, Any] = {
             "roles": ["producer"],
             "url": "http://www.cbers.inpe.br",
         },
-        SCITEKNO_PROVIDER,
+        PROVIDER,
         {
             "name": "Amazon Web Services",
             "roles": ["host"],
@@ -173,7 +173,7 @@ CBERS_AM_MISSIONS: Dict[str, Any] = {
                 "roles": ["producer"],
                 "url": "http://www.cbers.inpe.br",
             },
-            SCITEKNO_PROVIDER,
+            PROVIDER,
             {
                 "name": "Amazon Web Services",
                 "roles": ["host"],
@@ -217,7 +217,7 @@ CBERS_AM_MISSIONS: Dict[str, Any] = {
                 "roles": ["producer"],
                 "url": "http://www.cbers.inpe.br",
             },
-            SCITEKNO_PROVIDER,
+            PROVIDER,
             {
                 "name": "Amazon Web Services",
                 "roles": ["host"],
@@ -243,7 +243,7 @@ CBERS_AM_MISSIONS: Dict[str, Any] = {
                 "roles": ["producer"],
                 "url": "http://www.inpe.br/amazonia1",
             },
-            SCITEKNO_PROVIDER,
+            PROVIDER,
             {
                 "name": "Amazon Web Services",
                 "roles": ["host"],
