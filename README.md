@@ -147,6 +147,8 @@ Replace `cbers-stac-1-0-0` with the given stac bucket name. The collections init
 
 The recursive copy also replaces the existing collections with empty ones, without the links to the children. To add a mission to a populated bucket copy only the root `catalog.json` and the directory of the new mission. To add a camera to an existing mission copy only the `catalog.json` of the mission and the directory of the new camera.
 
+A change in the definition of an existing collection, for instance in its providers, does not need a copy. After the deploy each `collection.json` is written again, with the links to the children, in the next update of the static catalogs that includes a new scene of its camera. To update it without a new scene send a message to `catalog_prefix_update_queue` with the prefix of the collection as the body, for instance `CBERS4/MUX`.
+
 ## Creating the OpenSearch index
 
 If ```STACK_ENABLE_API``` is set in the configuration you should now create the OpenSearch index. This needs to be executed only once, right after the first deploy that enables the API. The index is created by the lambda ```create_elastic_index_lambda```, which may be executed from the AWS console or awscli. The function requires no parameters.

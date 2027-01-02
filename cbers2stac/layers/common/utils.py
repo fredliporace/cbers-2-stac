@@ -106,6 +106,15 @@ COG_TYPE = "image/tiff; application=geotiff; profile=cloud-optimized"
 #     band: Dict[str, Dict[str, str]]
 
 
+# The processor of all missions, included in the providers of each collection
+PROVIDER: Dict[str, Any] = {
+    "name": "scitekno",
+    "roles": ["processor"],
+    "description": "Convert INPE's original TIFF to COG "
+    "and copy to Amazon Web Services",
+    "url": "https://scitekno.com.br",
+}
+
 # CBERS-2 and CBERS-2B carry the same CCD camera and are no longer in operation
 CBERS2_COMMON: Dict[str, Any] = {
     "quicklook": {"extension": "png", "type": "png"},
@@ -124,13 +133,7 @@ CBERS2_COMMON: Dict[str, Any] = {
             "roles": ["producer"],
             "url": "http://www.cbers.inpe.br",
         },
-        {
-            "name": "scitekno",
-            "roles": ["processor"],
-            "description": "Convert INPE's original TIFF to COG "
-            "and copy to Amazon Web Services",
-            "url": "https://scitekno.com.br",
-        },
+        PROVIDER,
         {
             "name": "Amazon Web Services",
             "roles": ["host"],
@@ -170,13 +173,7 @@ CBERS_AM_MISSIONS: Dict[str, Any] = {
                 "roles": ["producer"],
                 "url": "http://www.cbers.inpe.br",
             },
-            {
-                "name": "AMS Kepler",
-                "roles": ["processor"],
-                "description": "Convert INPE's original TIFF to COG "
-                "and copy to Amazon Web Services",
-                "url": "https://github.com/fredliporace/cbers-on-aws",
-            },
+            PROVIDER,
             {
                 "name": "Amazon Web Services",
                 "roles": ["host"],
@@ -220,13 +217,7 @@ CBERS_AM_MISSIONS: Dict[str, Any] = {
                 "roles": ["producer"],
                 "url": "http://www.cbers.inpe.br",
             },
-            {
-                "name": "AMS Kepler",
-                "roles": ["processor"],
-                "description": "Convert INPE's original TIFF to COG "
-                "and copy to Amazon Web Services",
-                "url": "https://github.com/fredliporace/cbers-on-aws",
-            },
+            PROVIDER,
             {
                 "name": "Amazon Web Services",
                 "roles": ["host"],
@@ -252,13 +243,7 @@ CBERS_AM_MISSIONS: Dict[str, Any] = {
                 "roles": ["producer"],
                 "url": "http://www.inpe.br/amazonia1",
             },
-            {
-                "name": "AMS Kepler",
-                "roles": ["processor"],
-                "description": "Convert INPE's original TIFF to COG "
-                "and copy to Amazon Web Services",
-                "url": "https://amskepler.com",
-            },
+            PROVIDER,
             {
                 "name": "Amazon Web Services",
                 "roles": ["host"],
@@ -659,10 +644,10 @@ def parse_api_gateway_event(event: dict):
     :param event dict: API gateway lambda event struct
     :rtype: dict
     :return: dict with extracted fields, for example
-             phost: https://stac.amskepler.com
-             ppath: https://stac.amskepler.com/v07/stac (access path)
-             ppath: https://stac.amskepler.com/v07/stac (fixed STAC root)
-             vpath: https://stac.amskepler.com/v07
+             phost: https://stac.scitekno.com.br
+             ppath: https://stac.scitekno.com.br/v07/stac (access path)
+             ppath: https://stac.scitekno.com.br/v07/stac (fixed STAC root)
+             vpath: https://stac.scitekno.com.br/v07
              prefix: v07
     """
 

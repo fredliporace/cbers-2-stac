@@ -9,7 +9,11 @@ from test.stac_validator import STACValidator
 import pytest
 from dateutil.tz import tzutc
 
-from cbers2stac.layers.common.utils import STAC_VERSION
+from cbers2stac.layers.common.utils import (
+    STAC_VERSION,
+    get_collections_for_satmission,
+    get_satmissions,
+)
 from cbers2stac.update_catalog_tree.code import (
     base_stac_catalog,
     build_catalog_from_s3,
@@ -283,14 +287,18 @@ def test_get_base_collection():
     col = get_base_collection(sat_mission="AMAZONIA1", camera="WFI")
     assert col["providers"][0]["url"] == "http://www.inpe.br/amazonia1"
 
-    for sat_mission, camera in [
-        ("CBERS2", "CCD"),
-        ("CBERS2B", "CCD"),
-        ("CBERS2B", "HRC"),
-    ]:
-        col = get_base_collection(sat_mission=sat_mission, camera=camera)
-        assert col["providers"][1]["name"] == "scitekno"
-        assert col["providers"][1]["url"] == "https://scitekno.com.br"
+    # scitekno is the processor of all collections
+    for satmission in get_satmissions(use_hyphen=True):
+        satellite, mission = satmission.split("-")
+        for camera in get_collections_for_satmission(satellite, mission):
+            col = get_base_collection(f"{satellite}{mission}", camera)
+            assert [prov["roles"] for prov in col["providers"]] == [
+                ["producer"],
+                ["processor"],
+                ["host"],
+            ]
+            assert col["providers"][1]["name"] == "scitekno"
+            assert col["providers"][1]["url"] == "https://scitekno.com.br"
 
 
 @pytest.mark.parametrize(
